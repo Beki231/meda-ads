@@ -1,11 +1,12 @@
 require('dotenv').config();
+const path = require('path');
 const express = require('express');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const cookieParser = require('cookie-parser');
-const { Channel, Order } = require('./lib/models');
-const pc = require('./lib/paychat');
-const { syncChannels, maybeSync } = require('./lib/sync');
+const { Channel, Order } = require('./models');
+const pc = require('./paychat');
+const { syncChannels, maybeSync } = require('./sync');
 
 const SITE = { name: process.env.SITE_NAME || 'Meda Ads', url: (process.env.SITE_URL || '').replace(/\/$/, '') };
 const CATS = { crypto: 'Crypto', tech: 'Tech', news: 'News', biz: 'Business', ent: 'Entertainment', edu: 'Education', life: 'Lifestyle', other: 'Other' };
@@ -17,9 +18,10 @@ const fmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3)
 
 const app = express();
 app.set('view engine', 'ejs');
+app.set('views', __dirname);
 app.set('trust proxy', 1);
 Object.assign(app.locals, { SITE, CATS, slug, fmt });
-app.use(express.static('public', { maxAge: '1d' }));
+app.get('/style.css', (req, res) => res.sendFile(path.join(__dirname, 'style.css')));
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 app.use(cookieParser());
