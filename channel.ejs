@@ -1,0 +1,46 @@
+<%- include('head', { title, desc, canonical }) %>
+<section class="detail">
+  <a class="back" href="/">All channels</a>
+  <h1><%= ch.title %></h1>
+  <p class="sub"><%= ch.username ? '@' + ch.username : '' %> <%= ch.country || 'Global' %> <%= CATS[ch.category] || '' %></p>
+  <div class="facts">
+    <div><b><%= fmt(ch.members) %></b><small>subscribers</small></div>
+    <div><b><%= fmt(ch.avg_views) %></b><small>avg. views per post</small></div>
+    <div><b><%= ch.er_percent ? ch.er_percent + '%' : '–' %></b><small>reach</small></div>
+    <div class="tag"><%= Number(ch.price).toFixed(2) %> <small>USDT per post</small></div>
+  </div>
+
+  <form class="order" method="post" action="/checkout/<%= ch.cid %>">
+    <h2>Write your ad</h2>
+    <% if (error) { %><p class="err" role="alert"><%= error %></p><% } %>
+    <label>Ad text
+      <textarea name="ad_text" rows="5" maxlength="4096" placeholder="What should the post say? No links here; add one below."><%= form.ad_text || '' %></textarea>
+    </label>
+    <div class="two">
+      <label>Button link
+        <input name="button_url" value="<%= form.button_url || '' %>" placeholder="example.com or @username">
+      </label>
+      <label>Button label
+        <input name="button_text" maxlength="30" value="<%= form.button_text || 'Learn more' %>">
+      </label>
+    </div>
+    <label>How many posts
+      <select name="repeat_count" id="rep">
+        <option value="1">1 post</option>
+        <option value="3">3 posts, one per day</option>
+        <option value="7">7 posts, one per day</option>
+        <option value="14">14 posts, one per day</option>
+      </select>
+    </label>
+    <p class="total">Total <b id="total"><%= Number(ch.price).toFixed(2) %></b> USDT</p>
+    <button type="submit">Continue to payment</button>
+    <p class="note">You pay inside PAYchat on Telegram. The channel owner reviews your ad before it goes live, and you are refunded in full if they decline. Posts stay up for 24 hours or you are refunded for the time missed.</p>
+  </form>
+</section>
+<script>
+  const price = <%= Number(ch.price) || 0 %>;
+  document.getElementById('rep').addEventListener('change', (e) => {
+    document.getElementById('total').textContent = (price * Number(e.target.value)).toFixed(2);
+  });
+</script>
+<%- include('foot') %>
