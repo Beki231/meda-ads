@@ -1,12 +1,20 @@
 <!doctype html>
-<html lang="en"><head>
+<html lang="<%= lang %>"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
 <title><%= title %></title>
 <meta name="description" content="<%= desc %>">
 <% if (canonical) { %><link rel="canonical" href="<%= canonical %>"><% } %>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;600&family=Noto+Sans+Ethiopic:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;600&family=Noto+Sans+Ethiopic:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 </head><body>
-<header class="top"><a class="brand" href="/"><%= SITE.name %></a></header>
+<header class="top">
+  <a class="brand" href="/"><%= SITE.name %></a>
+  <div class="tools">
+    <a class="lang" href="/lang/<%= lang === 'am' ? 'en' : 'am' %>"><%= lang === 'am' ? 'EN' : 'አማ' %></a>
+    <button id="theme" type="button" aria-label="Light / dark">◐</button>
+    <a class="open" href="<%= REF %>" rel="noopener"><%= t('open') %></a>
+  </div>
+</header>
 <main>
