@@ -40,7 +40,8 @@ app.use((req, res, next) => {
   const lang = req.cookies.lang === 'en' ? 'en' : 'am';
   res.locals.lang = lang;
   res.locals.t = (k) => I18N[lang][k] || k;
-  res.locals.REF = process.env.PAYCHAT_REF_URL || 'https://t.me/paychat_aibot';
+  res.locals.REF = process.env.PAYCHAT_REF_URL || 'https://paychat.info/a/escf_6928943908';
+  res.locals.BOT_URL = process.env.PAYCHAT_BOT_URL || 'https://t.me/paychat_aibot?start=meda';
   res.locals.currentPath = req.path;
   next();
 });
