@@ -21,6 +21,14 @@
   </form>
 </section>
 
+<section class="monetize-box">
+  <div>
+    <strong><%= t('monetize_title') %></strong>
+    <p><%= t('monetize_sub') %></p>
+  </div>
+  <a class="monetize-btn" href="<%= REF %>" rel="noopener" target="_blank"><%= t('list_channel') %></a>
+</section>
+
 <section class="list">
   <p class="count"><%= total %> <%= t('count') %></p>
   <% if (!channels.length) { %><p class="empty"><%= t('none') %></p><% } %>
