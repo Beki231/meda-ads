@@ -1,5 +1,9 @@
 </main>
 <footer><p><%= SITE.name %> · <%= t('footer') %></p></footer>
+<nav class="bottom-nav" aria-label="Bottom navigation">
+  <a href="/" class="<%= currentPath === '/' ? 'active' : '' %>">📢 <%= t('nav_browse') %></a>
+  <a href="/guide" class="<%= currentPath === '/guide' ? 'active' : '' %>">📖 <%= t('nav_guide') %></a>
+</nav>
 <script>
 document.getElementById('theme').addEventListener('click',function(){var d=document.documentElement,n=d.dataset.theme==='dark'?'light':'dark';d.dataset.theme=n;try{localStorage.setItem('theme',n)}catch(e){}});
 </script>
