@@ -1,31 +1,29 @@
 <%- include('head', { title, desc, canonical }) %>
 <section class="hero">
-  <h1>Find the Telegram channel your customers already read.</h1>
+  <h1><%= t('tagline') %></h1>
   <form class="search" method="get" action="/" id="channels">
-    <input type="search" name="q" value="<%= q %>" placeholder="Search channels" aria-label="Search channels">
+    <input type="search" name="q" value="<%= q %>" placeholder="<%= t('q') %>" aria-label="<%= t('q') %>">
     <select name="category" aria-label="Category">
-      <option value="">All topics</option>
+      <option value=""><%= t('topics') %></option>
       <% Object.entries(CATS).forEach(([k, v]) => { %><option value="<%= k %>" <%= category === k ? 'selected' : '' %>><%= v %></option><% }) %>
     </select>
     <select name="country" aria-label="Country">
-      <option value="">All countries</option>
+      <option value=""><%= t('countries') %></option>
       <% countries.forEach((c) => { %><option value="<%= c %>" <%= country === c ? 'selected' : '' %>><%= c %></option><% }) %>
     </select>
     <select name="sort" aria-label="Sort">
-      <option value="rec" <%= sort === 'rec' ? 'selected' : '' %>>Recommended</option>
-      <option value="cheap" <%= sort === 'cheap' ? 'selected' : '' %>>Lowest price</option>
-      <option value="views" <%= sort === 'views' ? 'selected' : '' %>>Most views</option>
-      <option value="members" <%= sort === 'members' ? 'selected' : '' %>>Most subscribers</option>
+      <option value="rec" <%= sort === 'rec' ? 'selected' : '' %>><%= t('rec') %></option>
+      <option value="cheap" <%= sort === 'cheap' ? 'selected' : '' %>><%= t('cheap') %></option>
+      <option value="views" <%= sort === 'views' ? 'selected' : '' %>><%= t('views') %></option>
+      <option value="members" <%= sort === 'members' ? 'selected' : '' %>><%= t('members') %></option>
     </select>
-    <button type="submit">Search</button>
+    <button type="submit"><%= t('go') %></button>
   </form>
 </section>
 
 <section class="list">
-  <p class="count"><%= total %> channels</p>
-  <% if (!channels.length) { %>
-    <p class="empty">No channels match. Clear a filter or try a shorter search.</p>
-  <% } %>
+  <p class="count"><%= total %> <%= t('count') %></p>
+  <% if (!channels.length) { %><p class="empty"><%= t('none') %></p><% } %>
   <% channels.forEach((c) => { %>
   <a class="row" href="/channels/<%= c.cid %>-<%= slug(c.title) %>">
     <span class="mark" aria-hidden="true"><%= (c.title || '?').trim().charAt(0).toUpperCase() %></span>
@@ -33,19 +31,18 @@
       <strong><%= c.title %></strong>
       <small><%= c.username ? '@' + c.username : '' %> <%= c.country || 'Global' %> <%= CATS[c.category] || '' %></small>
     </span>
-    <span class="stat"><b><%= fmt(c.members) %></b><small>subscribers</small></span>
-    <span class="stat"><b><%= fmt(c.avg_views) %></b><small>avg. views</small></span>
-    <span class="stat"><b><%= c.er_percent ? c.er_percent + '%' : '–' %></b><small>reach</small></span>
+    <span class="stat"><b><%= fmt(c.members) %></b><small><%= t('subs') %></small></span>
+    <span class="stat"><b><%= fmt(c.avg_views) %></b><small><%= t('avg') %></small></span>
+    <span class="stat"><b><%= c.er_percent ? c.er_percent + '%' : '–' %></b><small><%= t('reach') %></small></span>
     <span class="tag"><%= Number(c.price).toFixed(2) %> <small>USDT</small></span>
   </a>
   <% }) %>
-
   <% if (pages > 1) { %>
   <nav class="pager">
     <% const qs = (p) => '/?' + new URLSearchParams({ q, category, country, sort, page: p }).toString(); %>
-    <% if (page > 1) { %><a href="<%= qs(page - 1) %>">Previous</a><% } %>
-    <span>Page <%= page %> of <%= pages %></span>
-    <% if (page < pages) { %><a href="<%= qs(page + 1) %>">Next</a><% } %>
+    <% if (page > 1) { %><a href="<%= qs(page - 1) %>"><%= t('prev') %></a><% } %>
+    <span><%= t('page') %> <%= page %> <%= t('of') %> <%= pages %></span>
+    <% if (page < pages) { %><a href="<%= qs(page + 1) %>"><%= t('next') %></a><% } %>
   </nav>
   <% } %>
 </section>
