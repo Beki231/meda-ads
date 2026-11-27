@@ -11,7 +11,9 @@ async function syncChannels() {
   let offset = 0, count = 0;
   try {
     for (let page = 0; page < 40; page++) {
-      const j = await pc.get('/shop/channels', { limit: 100, offset, sort: 'rec' });
+            const query = { limit: 100, offset, sort: 'rec' };
+      if (process.env.SYNC_COUNTRY) query.country = process.env.SYNC_COUNTRY;
+      const j = await pc.get('/shop/channels', query);
       const list = j.channels || j.data || [];
       if (!list.length) break;
       await Channel.bulkWrite(list.map((c, i) => ({
