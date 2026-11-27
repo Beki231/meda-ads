@@ -3,15 +3,15 @@
   <h1><%= t('tagline') %></h1>
   <form class="search" method="get" action="/" id="channels">
     <input type="search" name="q" value="<%= q %>" placeholder="<%= t('q') %>" aria-label="<%= t('q') %>">
-    <select name="category" aria-label="Category">
+    <select name="category" aria-label="Category" onchange="this.form.submit()">
       <option value=""><%= t('topics') %></option>
       <% Object.entries(CATS).forEach(([k, v]) => { %><option value="<%= k %>" <%= category === k ? 'selected' : '' %>><%= v %></option><% }) %>
     </select>
-    <select name="country" aria-label="Country">
-      <option value=""><%= t('countries') %></option>
-      <% countries.forEach((c) => { %><option value="<%= c %>" <%= country === c ? 'selected' : '' %>><%= c %></option><% }) %>
+    <select name="country" aria-label="Country" onchange="this.form.submit()">
+      <option value="ALL" <%= country === 'ALL' ? 'selected' : '' %>>🌍 <%= t('countries') %></option>
+      <% countries.forEach((c) => { %><option value="<%= c %>" <%= country === c ? 'selected' : '' %>><%= flag(c) %> <%= c === 'ET' ? 'Ethiopia (ET)' : c %></option><% }) %>
     </select>
-    <select name="sort" aria-label="Sort">
+    <select name="sort" aria-label="Sort" onchange="this.form.submit()">
       <option value="rec" <%= sort === 'rec' ? 'selected' : '' %>><%= t('rec') %></option>
       <option value="cheap" <%= sort === 'cheap' ? 'selected' : '' %>><%= t('cheap') %></option>
       <option value="views" <%= sort === 'views' ? 'selected' : '' %>><%= t('views') %></option>
@@ -25,17 +25,29 @@
   <p class="count"><%= total %> <%= t('count') %></p>
   <% if (!channels.length) { %><p class="empty"><%= t('none') %></p><% } %>
   <% channels.forEach((c) => { %>
-  <a class="row" href="/channels/<%= c.cid %>-<%= slug(c.title) %>">
-    <span class="mark" aria-hidden="true"><%= (c.title || '?').trim().charAt(0).toUpperCase() %></span>
-    <span class="who">
-      <strong><%= c.title %></strong>
-      <small><%= c.username ? '@' + c.username : '' %> <%= c.country || 'Global' %> <%= CATS[c.category] || '' %></small>
-    </span>
-    <span class="stat"><b><%= fmt(c.members) %></b><small><%= t('subs') %></small></span>
-    <span class="stat"><b><%= fmt(c.avg_views) %></b><small><%= t('avg') %></small></span>
-    <span class="stat"><b><%= c.er_percent ? c.er_percent + '%' : '–' %></b><small><%= t('reach') %></small></span>
-    <span class="tag"><%= Number(c.price).toFixed(2) %> <small>USDT</small></span>
-  </a>
+  <article class="card-row">
+    <div class="card-head">
+      <% if (c.photo_url) { %>
+        <img class="avatar" src="<%= c.photo_url %>" alt="<%= c.title %>" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">
+        <span class="mark" style="display:none;" aria-hidden="true"><%= (c.title || '?').trim().charAt(0).toUpperCase() %></span>
+      <% } else { %>
+        <span class="mark" aria-hidden="true"><%= (c.title || '?').trim().charAt(0).toUpperCase() %></span>
+      <% } %>
+      <div class="who">
+        <strong><%= c.title %></strong>
+        <small><%= c.username ? '@' + c.username + ' · ' : '' %><%= flag(c.country || 'GLOBAL') %> <%= c.country || 'GLOBAL' %> · <%= CATS[c.category] || 'Other' %></small>
+      </div>
+      <span class="tag"><%= Number(c.price).toFixed(2) %> <small>USDT</small></span>
+    </div>
+
+    <div class="card-stats">
+      <div><b><%= fmt(c.members) %></b><small><%= t('subs') %></small></div>
+      <div><b><%= fmt(c.avg_views) %></b><small><%= t('avg') %></small></div>
+      <div><b><%= c.er_percent ? c.er_percent + '%' : '–' %></b><small><%= t('reach') %></small></div>
+    </div>
+
+    <a class="detail-btn" href="/channels/<%= c.cid %>-<%= slug(c.title) %>"><%= t('view_detail') %> →</a>
+  </article>
   <% }) %>
   <% if (pages > 1) { %>
   <nav class="pager">
