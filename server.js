@@ -7,6 +7,7 @@ const cookieParser = require('cookie-parser');
 const { Channel, Order } = require('./models');
 const pc = require('./paychat');
 const { syncChannels, maybeSync } = require('./sync');
+const I18N = require('./i18n');
 
 const SITE = { name: process.env.SITE_NAME || 'Meda Ads', url: (process.env.SITE_URL || '').replace(/\/$/, '') };
 const CATS = { crypto: 'Crypto', tech: 'Tech', news: 'News', biz: 'Business', ent: 'Entertainment', edu: 'Education', life: 'Lifestyle', other: 'Other' };
@@ -25,6 +26,17 @@ app.get('/style.css', (req, res) => res.sendFile(path.join(__dirname, 'style.css
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 app.use(cookieParser());
+app.use((req, res, next) => {
+  const lang = req.cookies.lang === 'en' ? 'en' : 'am';
+  res.locals.lang = lang;
+  res.locals.t = (k) => I18N[lang][k] || k;
+  res.locals.REF = process.env.PAYCHAT_REF_URL || 'https://t.me/paychat_aibot';
+  next();
+});
+app.get('/lang/:code', (req, res) => {
+  res.cookie('lang', req.params.code === 'en' ? 'en' : 'am', { maxAge: 365 * 864e5 });
+  res.redirect(req.get('referer') || '/');
+});
 
 // Remember the Google Ads click id so we can tie purchases back to it.
 app.use((req, res, next) => {
