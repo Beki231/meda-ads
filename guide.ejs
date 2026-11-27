@@ -1,0 +1,27 @@
+<%- include('head', { title, desc, canonical }) %>
+<section class="detail">
+  <a class="back" href="/">← <%= t('back') %></a>
+  <h1><%= t('guide_title') %></h1>
+  <p class="sub"><%= t('guide_desc') %></p>
+
+  <div class="guide-card">
+    <h2><%= t('guide_s1_t') %></h2>
+    <p><%= t('guide_s1_b') %></p>
+  </div>
+
+  <div class="guide-card">
+    <h2><%= t('guide_s2_t') %></h2>
+    <p><%= t('guide_s2_b') %></p>
+  </div>
+
+  <div class="guide-card">
+    <h2><%= t('guide_s3_t') %></h2>
+    <p><%= t('guide_s3_b') %></p>
+  </div>
+
+  <div style="margin-top:24px;display:flex;gap:12px;flex-wrap:wrap;">
+    <a class="open" href="/"><%= t('nav_browse') %></a>
+    <a class="lang" href="<%= REF %>" rel="noopener"><%= t('open') %></a>
+  </div>
+</section>
+<%- include('foot') %>
