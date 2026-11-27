@@ -16,32 +16,30 @@ async function syncChannels() {
       const j = await pc.get('/shop/channels', query);
       const list = j.channels || j.data || [];
       if (!list.length) break;
-      await Channel.bulkWrite(list.map((c, i) => ({
-        updateOne: {
-          filter: { cid: c.id },
-          update: {
-            $set: {
-              title: c.title,
-              username: c.username,
-              url: c.url,
-              photo_url: c.photo_url || c.photo || c.avatar || '',
-              members: c.members,
-              avg_views: c.avg_views,
-              er_percent: c.er_percent,
-              price: c.price,
-              country: c.country,
-              category: c.category,
-              human_score: c.human_score,
-              income_score: c.income_score,
-              metrics_html: c.metrics_html || '',
-              recent_posts_html: c.recent_posts_html || '',
-              rank: offset + i,
-              syncedAt: new Date()
-            }
-          },
-          upsert: true
-        }
-      })));
+      const ops = list.map((c, i) => {
+        const doc = {
+          title: c.title,
+          username: c.username,
+          url: c.url,
+          photo_url: String(c.photo_url || c.photo || c.avatar || ''),
+          members: c.members,
+          avg_views: c.avg_views,
+          er_percent: c.er_percent,
+          price: c.price,
+          country: c.country,
+          category: c.category,
+          rank: offset + i,
+          syncedAt: new Date()
+        };
+        return {
+          updateOne: {
+            filter: { cid: c.id },
+            update: { $set: doc },
+            upsert: true
+          }
+        };
+      });
+      await Channel.bulkWrite(ops, { ordered: false });
       count += list.length;
       offset += list.length;
       if (j.total && offset >= j.total) break;
