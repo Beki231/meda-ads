@@ -17,11 +17,21 @@ const slug = (t) => (String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').r
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const fmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n || 0));
 
+// Country code to Flag Emoji helper (ET -> 🇪🇹, GLOBAL -> 🌐, etc.)
+const flag = (code) => {
+  const cc = String(code || '').trim().toUpperCase();
+  if (!cc || cc === 'GLOBAL') return '🌐';
+  if (/^[A-Z]{2}$/.test(cc)) {
+    return String.fromCodePoint(...[...cc].map((ch) => 127397 + ch.charCodeAt(0)));
+  }
+  return '🏳️';
+};
+
 const app = express();
 app.set('view engine', 'ejs');
 app.set('views', __dirname);
 app.set('trust proxy', 1);
-Object.assign(app.locals, { SITE, CATS, slug, fmt });
+Object.assign(app.locals, { SITE, CATS, slug, fmt, flag });
 app.get('/style.css', (req, res) => res.sendFile(path.join(__dirname, 'style.css')));
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
@@ -31,6 +41,7 @@ app.use((req, res, next) => {
   res.locals.lang = lang;
   res.locals.t = (k) => I18N[lang][k] || k;
   res.locals.REF = process.env.PAYCHAT_REF_URL || 'https://t.me/paychat_aibot';
+  res.locals.currentPath = req.path;
   next();
 });
 app.get('/lang/:code', (req, res) => {
@@ -47,29 +58,72 @@ app.use((req, res, next) => {
 app.get('/healthz', (req, res) => res.send('ok'));
 
 app.get('/', async (req, res) => {
-  const { q = '', category = '', country = '', sort = 'rec' } = req.query;
-  const page = Math.max(1, parseInt(req.query.page) || 1);
-  const f = {};
-  if (q) { const r = new RegExp(esc(q.slice(0, 60)), 'i'); f.$or = [{ title: r }, { username: r }]; }
-  if (CATS[category]) f.category = category;
-  if (/^[A-Za-z]{2}$/.test(country)) f.country = country.toUpperCase();
+  const { q = '', category = '', sort = 'rec' } = req.query;
+  // Default to 'ET' on initial visit; user can switch to 'ALL' or any specific country
+  const rawCountry = req.query.country === undefined ? 'ET' : String(req.query.country).trim().toUpperCase();
+  const country = rawCountry === 'ALL' ? '' : rawCountry;
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+
+  const andClauses = [];
+  if (q && q.trim()) {
+    const r = new RegExp(esc(q.trim().slice(0, 60)), 'i');
+    andClauses.push({ $or: [{ title: r }, { username: r }] });
+  }
+  if (CATS[category]) {
+    andClauses.push({ category });
+  }
+  if (country === 'ET') {
+    // Strict Ethiopian filter: explicit ET country OR Amharic script / Ethiopian keywords (excluding foreign-tagged channels)
+    andClauses.push({
+      $or: [
+        { country: 'ET' },
+        {
+          country: { $in: ['GLOBAL', '', null] },
+          $or: [
+            { title: /[\u1200-\u137F]/ },
+            { title: /\b(ethio|ethiopia|addis|habesha|amharic|oromo|tigrinya)\b/i },
+            { username: /(ethio|addis|habesha|amharic)/i }
+          ]
+        }
+      ]
+    });
+  } else if (country === 'GLOBAL') {
+    andClauses.push({ country: 'GLOBAL' });
+  } else if (/^[A-Z]{2}$/.test(country)) {
+    andClauses.push({ country });
+  }
+
+  const f = andClauses.length ? { $and: andClauses } : {};
   const sorts = { rec: { rank: 1 }, cheap: { price: 1 }, views: { avg_views: -1 }, members: { members: -1 } };
-  const [channels, total, countries] = await Promise.all([
+  const [channels, total, rawCountries] = await Promise.all([
     Channel.find(f).sort(sorts[sort] || sorts.rec).skip((page - 1) * PER_PAGE).limit(PER_PAGE).lean(),
     Channel.countDocuments(f),
     Channel.distinct('country')
   ]);
+
+  const countrySet = new Set(['ET', 'GLOBAL', ...rawCountries.filter(Boolean).map((c) => String(c).toUpperCase())]);
+  const otherCountries = [...countrySet].filter((c) => c !== 'ET' && c !== 'GLOBAL').sort();
+  const countries = ['ET', 'GLOBAL', ...otherCountries];
+
   res.render('index', {
     title: `${SITE.name} – Advertise on Telegram channels`,
     desc: 'Compare Telegram channels by audience and price, then book your ad and pay in USDT.',
     canonical: SITE.url ? SITE.url + '/' : '',
     channels, total, page, pages: Math.max(1, Math.ceil(total / PER_PAGE)),
-    q, category, country, sort, countries: countries.filter(Boolean).sort()
+    q, category, country: rawCountry, sort, countries
+  });
+});
+
+app.get('/guide', (req, res) => {
+  res.render('guide', {
+    title: `${res.locals.t('guide_title')} – ${SITE.name}`,
+    desc: res.locals.t('guide_desc'),
+    canonical: SITE.url ? `${SITE.url}/guide` : ''
   });
 });
 
 app.get('/channels/:slug', async (req, res) => {
-  const ch = await Channel.findOne({ cid: parseInt(req.params.slug) }).lean();
+  const ch = await Channel.findOne({ cid: parseInt(req.params.slug, 10) }).lean();
   if (!ch) return res.status(404).send('Channel not found');
   res.render('channel', {
     title: `Advertise on ${ch.title} – ${SITE.name}`,
@@ -80,7 +134,7 @@ app.get('/channels/:slug', async (req, res) => {
 });
 
 app.post('/checkout/:cid', async (req, res) => {
-  const ch = await Channel.findOne({ cid: parseInt(req.params.cid) }).lean();
+  const ch = await Channel.findOne({ cid: parseInt(req.params.cid, 10) }).lean();
   if (!ch) return res.status(404).send('Channel not found');
   const b = req.body;
   const item = { type: 'channel_ad', channel_id: ch.cid, slot_at: 'asap' };
@@ -89,7 +143,7 @@ app.post('/checkout/:cid', async (req, res) => {
     item.button_url = b.button_url.trim().slice(0, 300);
     item.button_text = (b.button_text || 'Learn more').trim().slice(0, 30);
   }
-  const reps = parseInt(b.repeat_count);
+  const reps = parseInt(b.repeat_count, 10);
   if (REPEATS.includes(reps)) { item.repeat_count = reps; item.repeat_freq = 1; }
 
   const clickId = crypto.randomBytes(8).toString('hex');
@@ -138,7 +192,7 @@ app.get('/admin/sync', async (req, res) => {
 app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nAllow: /\nSitemap: ${SITE.url}/sitemap.xml\n`));
 app.get('/sitemap.xml', async (req, res) => {
   const chs = await Channel.find({}, 'cid title').lean();
-  const urls = [SITE.url + '/', ...chs.map((c) => `${SITE.url}/channels/${c.cid}-${slug(c.title)}`)];
+  const urls = [SITE.url + '/', SITE.url + '/guide', ...chs.map((c) => `${SITE.url}/channels/${c.cid}-${slug(c.title)}`)];
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${u}</loc></url>`).join('')}</urlset>`);
 });
 
