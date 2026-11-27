@@ -1,40 +1,39 @@
 <%- include('head', { title, desc, canonical }) %>
 <section class="detail">
-  <a class="back" href="/">All channels</a>
+  <a class="back" href="/"><%= t('back') %></a>
   <h1><%= ch.title %></h1>
   <p class="sub"><%= ch.username ? '@' + ch.username : '' %> <%= ch.country || 'Global' %> <%= CATS[ch.category] || '' %></p>
   <div class="facts">
-    <div><b><%= fmt(ch.members) %></b><small>subscribers</small></div>
-    <div><b><%= fmt(ch.avg_views) %></b><small>avg. views per post</small></div>
-    <div><b><%= ch.er_percent ? ch.er_percent + '%' : '–' %></b><small>reach</small></div>
-    <div class="tag"><%= Number(ch.price).toFixed(2) %> <small>USDT per post</small></div>
+    <div><b><%= fmt(ch.members) %></b><small><%= t('subs') %></small></div>
+    <div><b><%= fmt(ch.avg_views) %></b><small><%= t('avg') %></small></div>
+    <div><b><%= ch.er_percent ? ch.er_percent + '%' : '–' %></b><small><%= t('reach') %></small></div>
+    <div class="tag"><%= Number(ch.price).toFixed(2) %> <small>USDT <%= t('per') %></small></div>
   </div>
-
   <form class="order" method="post" action="/checkout/<%= ch.cid %>">
-    <h2>Write your ad</h2>
+    <h2><%= t('write') %></h2>
     <% if (error) { %><p class="err" role="alert"><%= error %></p><% } %>
-    <label>Ad text
-      <textarea name="ad_text" rows="5" maxlength="4096" placeholder="What should the post say? No links here; add one below."><%= form.ad_text || '' %></textarea>
+    <label><%= t('text') %>
+      <textarea name="ad_text" rows="5" maxlength="4096" placeholder="<%= t('texth') %>"><%= form.ad_text || '' %></textarea>
     </label>
     <div class="two">
-      <label>Button link
-        <input name="button_url" value="<%= form.button_url || '' %>" placeholder="example.com or @username">
+      <label><%= t('blink') %>
+        <input name="button_url" value="<%= form.button_url || '' %>" placeholder="example.com / @username">
       </label>
-      <label>Button label
-        <input name="button_text" maxlength="30" value="<%= form.button_text || 'Learn more' %>">
+      <label><%= t('blabel') %>
+        <input name="button_text" maxlength="30" value="<%= form.button_text || t('blabeld') %>">
       </label>
     </div>
-    <label>How many posts
+    <label><%= t('many') %>
       <select name="repeat_count" id="rep">
-        <option value="1">1 post</option>
-        <option value="3">3 posts, one per day</option>
-        <option value="7">7 posts, one per day</option>
-        <option value="14">14 posts, one per day</option>
+        <option value="1"><%= t('p1') %></option>
+        <option value="3"><%= t('p3') %></option>
+        <option value="7"><%= t('p7') %></option>
+        <option value="14"><%= t('p14') %></option>
       </select>
     </label>
-    <p class="total">Total <b id="total"><%= Number(ch.price).toFixed(2) %></b> USDT</p>
-    <button type="submit">Continue to payment</button>
-    <p class="note">You pay inside PAYchat on Telegram. The channel owner reviews your ad before it goes live, and you are refunded in full if they decline. Posts stay up for 24 hours or you are refunded for the time missed.</p>
+    <p class="total"><%= t('total') %> <b id="total"><%= Number(ch.price).toFixed(2) %></b> USDT</p>
+    <button type="submit"><%= t('cont') %></button>
+    <p class="note"><%= t('note') %></p>
   </form>
 </section>
 <script>
