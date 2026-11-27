@@ -73,14 +73,14 @@ app.get('/', async (req, res) => {
     andClauses.push({ category });
   }
   if (country === 'ET') {
-    // Strict Ethiopian filter: explicit ET country OR Amharic script / Ethiopian keywords (excluding foreign-tagged channels)
+    // MongoDB PCRE2-safe Ethiopian filter: explicit ET country OR Ethiopic characters [ሀ-፼] / Ethiopian keywords
     andClauses.push({
       $or: [
         { country: 'ET' },
         {
           country: { $in: ['GLOBAL', '', null] },
           $or: [
-            { title: /[\u1200-\u137F]/ },
+            { title: /[ሀ-፼]/ },
             { title: /\b(ethio|ethiopia|addis|habesha|amharic|oromo|tigrinya)\b/i },
             { username: /(ethio|addis|habesha|amharic)/i }
           ]
