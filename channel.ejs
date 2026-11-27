@@ -1,14 +1,33 @@
 <%- include('head', { title, desc, canonical }) %>
 <section class="detail">
-  <a class="back" href="/"><%= t('back') %></a>
-  <h1><%= ch.title %></h1>
-  <p class="sub"><%= ch.username ? '@' + ch.username : '' %> <%= ch.country || 'Global' %> <%= CATS[ch.category] || '' %></p>
+  <a class="back" href="/">← <%= t('back') %></a>
+  <div class="detail-head">
+    <% if (ch.photo_url) { %>
+      <img class="avatar lg" src="<%= ch.photo_url %>" alt="<%= ch.title %>" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">
+      <span class="mark lg" style="display:none;" aria-hidden="true"><%= (ch.title || '?').trim().charAt(0).toUpperCase() %></span>
+    <% } else { %>
+      <span class="mark lg" aria-hidden="true"><%= (ch.title || '?').trim().charAt(0).toUpperCase() %></span>
+    <% } %>
+    <div>
+      <h1><%= ch.title %></h1>
+      <p class="sub"><%= ch.username ? '@' + ch.username + ' · ' : '' %><%= flag(ch.country || 'GLOBAL') %> <%= ch.country || 'GLOBAL' %> · <%= CATS[ch.category] || 'Other' %></p>
+    </div>
+  </div>
+
   <div class="facts">
     <div><b><%= fmt(ch.members) %></b><small><%= t('subs') %></small></div>
     <div><b><%= fmt(ch.avg_views) %></b><small><%= t('avg') %></small></div>
     <div><b><%= ch.er_percent ? ch.er_percent + '%' : '–' %></b><small><%= t('reach') %></small></div>
     <div class="tag"><%= Number(ch.price).toFixed(2) %> <small>USDT <%= t('per') %></small></div>
   </div>
+
+  <% if (ch.metrics_html) { %>
+    <div class="api-block"><%- ch.metrics_html %></div>
+  <% } %>
+  <% if (ch.recent_posts_html) { %>
+    <div class="api-block"><%- ch.recent_posts_html %></div>
+  <% } %>
+
   <form class="order" method="post" action="/checkout/<%= ch.cid %>">
     <h2><%= t('write') %></h2>
     <% if (error) { %><p class="err" role="alert"><%= error %></p><% } %>
