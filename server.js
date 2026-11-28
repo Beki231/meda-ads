@@ -141,55 +141,83 @@ const fetchFromPublicTelegram = async (cleanUser, avgViews) => {
   }
 };
 
-const fetchFromPaychatPage = async (cid) => {
+const fetchFromPaychatPage = async (cid, avgViews) => {
   if (!cid) return [];
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 6000);
   try {
-    const resp = await fetch(`https://paychat.info/ads/${encodeURIComponent(cid)}`, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-        'Accept-Language': 'en-US,en;q=0.9'
-      },
-      signal: ctrl.signal
-    });
-    if (!resp.ok) return [];
-    const html = await resp.text();
-    const blocks = html.split('<div class="tgme_widget_message_wrap').slice(1);
-    if (!blocks.length) return [];
+    const detail = await pc.get(`/shop/channels/${encodeURIComponent(cid)}`).catch(() => null);
+    const chData = detail?.channel || detail?.data || detail || {};
+    const apiPosts = chData.recent_posts || chData.posts || chData.messages || [];
 
-    const rawPosts = blocks.slice(-13).map((b) => {
-      const textMatch = b.match(/<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
-      const plainText = textMatch ? decodeHtml(textMatch[1]) : '';
-      const imgMatch = b.match(/background-image:url\(['"]?([^'")]+)['"]?\)/i)
-        || b.match(/<img[^>]+src=["']([^"']+)["']/i);
-      const photo = imgMatch ? imgMatch[1] : null;
-      const viewsMatch = b.match(/<span class="tgme_widget_message_views">([^<]+)<\/span>/i);
-      const viewsStr = viewsMatch ? viewsMatch[1].trim() : '';
-      const dateMatch = b.match(/<time[^>]*datetime="([^"]+)"[^>]*>([^<]*)<\/time>/i);
-      const timeLabel = dateMatch ? dateMatch[2].trim() : '';
-      const chars = plainText.length;
-      return {
-        text: plainText,
-        photo,
-        viewsStr,
-        viewsNum: 0,
-        timeLabel,
-        daysAgo: '',
-        dateHeader: '',
-        reactions: [],
-        links: [],
-        chars,
-        postLang: /[ሀ-፼]/.test(plainText) ? 'AM' : (chars > 0 ? 'EN' : ''),
-        avgDiff: null
-      };
-    }).filter((p) => p.text || p.photo);
+    if (Array.isArray(apiPosts) && apiPosts.length) {
+      const mapped = apiPosts.slice(-13).map((p, idx, arr) => {
+        const plainText = decodeHtml(p.text || p.caption || p.message || '');
+        const photo = p.photo_url || p.photo || p.image || p.media_url || null;
+        const viewsNum = Number(p.views || p.views_count || 0);
+        const viewsStr = viewsNum ? fmt(viewsNum) : (p.views_str || '');
+        const isoDate = p.date || p.created_at || p.posted_at || null;
+        let daysAgo = p.days_ago || '';
+        let dateHeader = p.date_header || '';
+        let timeLabel = p.time || '';
+        if (isoDate) {
+          const dt = new Date(isoDate);
+          if (!Number.isNaN(dt.getTime())) {
+            const diffDays = Math.max(0, Math.floor((Date.now() - dt.getTime()) / 864e5));
+            if (!daysAgo) daysAgo = diffDays === 0 ? 'Today' : diffDays === 1 ? '1 day ago' : `${diffDays} days ago`;
+            if (!dateHeader) dateHeader = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            if (!timeLabel) timeLabel = dt.toTimeString().slice(0, 5);
+          }
+        }
+        const chars = plainText.length;
+        const avgDiff = avgViews > 0 && viewsNum > 0 ? Math.round(((viewsNum - avgViews) / avgViews) * 100) : null;
+        return {
+          text: plainText,
+          photo,
+          viewsStr,
+          viewsNum,
+          timeLabel,
+          daysAgo,
+          dateHeader,
+          reactions: Array.isArray(p.reactions) ? p.reactions : [],
+          links: Array.isArray(p.links) ? p.links : [],
+          chars,
+          postLang: /[ሀ-፼]/.test(plainText) ? 'AM' : (chars > 0 ? 'EN' : ''),
+          avgDiff,
+          rankPos: idx + 1,
+          rankTotal: arr.length
+        };
+      });
+      if (mapped.length) return mapped;
+    }
 
-    return rawPosts.map((p, idx) => ({ ...p, rankPos: idx + 1, rankTotal: rawPosts.length }));
+    const foundUser = extractUsernameFromUrl(chData.url || chData.telegram_url || '') || String(chData.username || '').replace(/^@/, '').trim();
+    if (foundUser) {
+      const tg = await fetchFromPublicTelegram(foundUser, avgViews);
+      if (tg.length) return tg;
+    }
+
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6000);
+    try {
+      const resp = await fetch(`https://paychat.info/ads/${encodeURIComponent(cid)}`, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+          'Accept-Language': 'en-US,en;q=0.9'
+        },
+        signal: ctrl.signal
+      });
+      if (!resp.ok) return [];
+      const html = await resp.text();
+      const tgMatch = html.match(/t\.me\/s\/([A-Za-z0-9_]{3,})/i) || html.match(/https:\/\/t\.me\/([A-Za-z0-9_]{4,})/i);
+      if (tgMatch && !['paychat_aibot', 'paychat_group', 'paychat_mafia', 's', 'joinchat'].includes(tgMatch[1].toLowerCase())) {
+        const tg = await fetchFromPublicTelegram(tgMatch[1], avgViews);
+        if (tg.length) return tg;
+      }
+      return [];
+    } finally {
+      clearTimeout(timer);
+    }
   } catch {
     return [];
-  } finally {
-    clearTimeout(timer);
   }
 };
 
@@ -206,7 +234,7 @@ const fetchTelegramPosts = async (ch) => {
   const tgPosts = await fetchFromPublicTelegram(cleanUser, avgViews);
   if (tgPosts.length) return tgPosts;
 
-  return fetchFromPaychatPage(obj.cid);
+  return fetchFromPaychatPage(obj.cid, avgViews);
 };
 
 const app = express();
