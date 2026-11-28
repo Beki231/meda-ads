@@ -54,20 +54,22 @@ const extractUsernameFromUrl = (u) => {
   return m && !['s', 'joinchat', 'c'].includes(m[1].toLowerCase()) ? m[1] : '';
 };
 
-const fetchTelegramPosts = async (ch) => {
-  const obj = (ch && typeof ch === 'object') ? ch : { username: ch };
-  const cleanUser = String(
-    obj.username ||
-    extractUsernameFromUrl(obj.url) ||
-    extractUsernameFromUrl(obj.paychat_url) ||
-    ''
-  ).replace(/^@/, '').trim();
-  const avgViews = Number(obj.avg_views || 0);
-  if (!cleanUser) return [];
+const decodeHtml = (str = '') => String(str)
+  .replace(/<br\s*\/?>/gi, '\n')
+  .replace(/<[^>]+>/g, '')
+  .replace(/&amp;/g, '&')
+  .replace(/&lt;/g, '<')
+  .replace(/&gt;/g, '>')
+  .replace(/&quot;/g, '"')
+  .replace(/&#39;/g, "'")
+  .replace(/&nbsp;/g, ' ')
+  .trim();
 
+const fetchFromPublicTelegram = async (cleanUser, avgViews) => {
+  if (!cleanUser) return [];
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 5000);
   try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 5000);
     const resp = await fetch(`https://t.me/s/${encodeURIComponent(cleanUser)}`, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
@@ -75,25 +77,12 @@ const fetchTelegramPosts = async (ch) => {
       },
       signal: ctrl.signal
     });
-    clearTimeout(timer);
     if (!resp.ok) return [];
     const html = await resp.text();
-
     const blocks = html.split('<div class="tgme_widget_message_wrap').slice(1);
     const rawPosts = blocks.slice(-13).map((b) => {
       const textMatch = b.match(/<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
-      const plainText = textMatch
-        ? textMatch[1]
-            .replace(/<br\s*\/?>/gi, '\n')
-            .replace(/<[^>]+>/g, '')
-            .replace(/&amp;/g, '&')
-            .replace(/&lt;/g, '<')
-            .replace(/&gt;/g, '>')
-            .replace(/&quot;/g, '"')
-            .replace(/&#39;/g, "'")
-            .replace(/&nbsp;/g, ' ')
-            .trim()
-        : '';
+      const plainText = textMatch ? decodeHtml(textMatch[1]) : '';
 
       const imgMatch = b.match(/tgme_widget_message_photo_wrap[^>]*style="[^"]*background-image:url\('([^']+)'\)/i)
         || b.match(/tgme_widget_message_video_thumb[^>]*style="[^"]*background-image:url\('([^']+)'\)/i);
@@ -125,9 +114,7 @@ const fetchTelegramPosts = async (ch) => {
       }
 
       const reactMatches = [...b.matchAll(/<span class="tgme_reaction[^"]*">([\s\S]*?)<\/span>/gi)];
-      const reactions = reactMatches.slice(0, 6).map((rm) => {
-        return rm[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-      }).filter(Boolean);
+      const reactions = reactMatches.slice(0, 6).map((rm) => rm[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
 
       const links = [...new Set([...(plainText.match(/https?:\/\/[^\s)]+|(?:t\.me|x\.com|youtube\.com|youtu\.be)\/[^\s)]+/gi) || [])])]
         .map((u) => u.replace(/^https?:\/\//i, '').split('/')[0])
@@ -138,20 +125,7 @@ const fetchTelegramPosts = async (ch) => {
       const postLang = hasEthiopic ? 'AM' : (chars > 0 ? 'EN' : '');
       const avgDiff = avgViews > 0 && viewsNum > 0 ? Math.round(((viewsNum - avgViews) / avgViews) * 100) : null;
 
-      return {
-        text: plainText,
-        photo,
-        viewsStr,
-        viewsNum,
-        timeLabel,
-        daysAgo,
-        dateHeader,
-        reactions,
-        links,
-        chars,
-        postLang,
-        avgDiff
-      };
+      return { text: plainText, photo, viewsStr, viewsNum, timeLabel, daysAgo, dateHeader, reactions, links, chars, postLang, avgDiff };
     }).filter((p) => p.text || p.photo);
 
     const sortedByViews = [...rawPosts].sort((a, b) => b.viewsNum - a.viewsNum);
@@ -162,7 +136,77 @@ const fetchTelegramPosts = async (ch) => {
     }));
   } catch {
     return [];
+  } finally {
+    clearTimeout(timer);
   }
+};
+
+const fetchFromPaychatPage = async (cid) => {
+  if (!cid) return [];
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 6000);
+  try {
+    const resp = await fetch(`https://paychat.info/ads/${encodeURIComponent(cid)}`, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9'
+      },
+      signal: ctrl.signal
+    });
+    if (!resp.ok) return [];
+    const html = await resp.text();
+    const blocks = html.split('<div class="tgme_widget_message_wrap').slice(1);
+    if (!blocks.length) return [];
+
+    const rawPosts = blocks.slice(-13).map((b) => {
+      const textMatch = b.match(/<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+      const plainText = textMatch ? decodeHtml(textMatch[1]) : '';
+      const imgMatch = b.match(/background-image:url\(['"]?([^'")]+)['"]?\)/i)
+        || b.match(/<img[^>]+src=["']([^"']+)["']/i);
+      const photo = imgMatch ? imgMatch[1] : null;
+      const viewsMatch = b.match(/<span class="tgme_widget_message_views">([^<]+)<\/span>/i);
+      const viewsStr = viewsMatch ? viewsMatch[1].trim() : '';
+      const dateMatch = b.match(/<time[^>]*datetime="([^"]+)"[^>]*>([^<]*)<\/time>/i);
+      const timeLabel = dateMatch ? dateMatch[2].trim() : '';
+      const chars = plainText.length;
+      return {
+        text: plainText,
+        photo,
+        viewsStr,
+        viewsNum: 0,
+        timeLabel,
+        daysAgo: '',
+        dateHeader: '',
+        reactions: [],
+        links: [],
+        chars,
+        postLang: /[ሀ-፼]/.test(plainText) ? 'AM' : (chars > 0 ? 'EN' : ''),
+        avgDiff: null
+      };
+    }).filter((p) => p.text || p.photo);
+
+    return rawPosts.map((p, idx) => ({ ...p, rankPos: idx + 1, rankTotal: rawPosts.length }));
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+const fetchTelegramPosts = async (ch) => {
+  const obj = (ch && typeof ch === 'object') ? ch : { username: ch };
+  const cleanUser = String(
+    obj.username ||
+    extractUsernameFromUrl(obj.url) ||
+    extractUsernameFromUrl(obj.paychat_url) ||
+    ''
+  ).replace(/^@/, '').trim();
+  const avgViews = Number(obj.avg_views || 0);
+
+  const tgPosts = await fetchFromPublicTelegram(cleanUser, avgViews);
+  if (tgPosts.length) return tgPosts;
+
+  return fetchFromPaychatPage(obj.cid);
 };
 
 const app = express();
