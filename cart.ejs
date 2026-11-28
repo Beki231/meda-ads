@@ -24,4 +24,103 @@
     <a class="detail-btn" href="/">+ <%= t('add_more') %></a>
   </form>
 </section>
+
+<script>
+(function () {
+  const STORAGE_KEY = localStorage.getItem('meda_cart') ? 'meda_cart' : 'cart';
+  const refRaw = <%- JSON.stringify(REF || 'https://paychat.info/a/adsf_6928943908') %>;
+  const refMatch = String(refRaw).match(/\/a\/([^/?#]+)|[?&]ref=([^&#]+)/i);
+  const myRefCode = (refMatch && (refMatch[1] || refMatch[2])) || 'adsf_6928943908';
+
+  const makeSlug = (txt) =>
+    (String(txt || 'channel').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'channel').slice(0, 50);
+
+  const buildChannelUrl = (item) => {
+    if (item && item.paychat_url) {
+      try {
+        const u = new URL(item.paychat_url);
+        u.searchParams.set('ref', myRefCode);
+        return u.toString();
+      } catch {
+        return item.paychat_url;
+      }
+    }
+    const cid = item && (item.cid || item.channel_id || item.id);
+    if (cid) {
+      const s = makeSlug(item.title || item.username || `channel-${cid}`);
+      return `https://paychat.info/ads/${encodeURIComponent(cid)}-${s}?ref=${encodeURIComponent(myRefCode)}`;
+    }
+    return `https://paychat.info/a/${encodeURIComponent(myRefCode)}`;
+  };
+
+  const readCart = () => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const writeCart = (items) => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    render();
+  };
+
+  const escapeHtml = (str) =>
+    String(str ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+  const render = () => {
+    const items = readCart().slice(0, 50);
+    const listEl = document.getElementById('cart-items');
+    const emptyEl = document.getElementById('cart-empty');
+    const summaryEl = document.getElementById('cart-summary');
+    const cidsInput = document.getElementById('cart-cids-input');
+    const submitBtn = document.getElementById('create-ad-btn');
+
+    const totalPrice = items.reduce((sum, it) => sum + (Number(it.price) || 0), 0);
+    summaryEl.textContent = `${items.length} / 50 <%= t('count') %> · ${totalPrice.toFixed(2)} USDT`;
+
+    const cids = items.map((it) => it.cid || it.channel_id || it.id).filter(Boolean);
+    cidsInput.value = cids.join(',');
+    submitBtn.disabled = cids.length === 0;
+
+    if (!items.length) {
+      listEl.innerHTML = '';
+      emptyEl.style.display = '';
+      return;
+    }
+
+    emptyEl.style.display = 'none';
+    listEl.innerHTML = items.map((item, idx) => {
+      const title = escapeHtml(item.title || item.username || 'Channel');
+      const price = (Number(item.price) || 0).toFixed(2);
+      const url = escapeHtml(buildChannelUrl(item));
+      return `
+        <div class="cart-item">
+          <div>
+            <strong>${title}</strong>
+            <small>24h · ${price} USDT</small>
+          </div>
+          <div class="cart-item-actions">
+            <a class="mini-link" href="${url}" target="_blank" rel="noopener">ክፈት →</a>
+            <button type="button" class="del-btn" data-idx="${idx}" aria-label="Remove">🗑</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('.del-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const i = Number(btn.getAttribute('data-idx'));
+        const next = readCart().filter((_, idx) => idx !== i);
+        writeCart(next);
+      });
+    });
+  };
+
+  document.getElementById('clear-cart-btn').addEventListener('click', () => writeCart([]));
+  render();
+})();
+</script>
 <%- include('foot') %>
