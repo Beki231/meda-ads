@@ -153,7 +153,6 @@ app.use(express.json());
 app.use(cookieParser());
 
 app.use((req, res, next) => {
-  // Always default to Amharic unless user explicitly switched to 'en' via /lang/en
   const lang = req.query.lang === 'en' || req.cookies.lang === 'en' ? 'en' : 'am';
   res.locals.lang = lang;
   res.locals.t = (k) => I18N[lang][k] || k;
@@ -176,7 +175,6 @@ app.use((req, res, next) => {
 
 app.get('/healthz', (req, res) => res.send('ok'));
 
-// Ethiopia-only MongoDB PCRE2-safe filter
 const ETHIOPIA_FILTER = {
   $or: [
     { country: 'ET' },
@@ -193,34 +191,53 @@ const ETHIOPIA_FILTER = {
 
 app.get('/', async (req, res) => {
   const { q = '', category = '', sort = 'rec' } = req.query;
-  // Default to 'ET' on initial visit; user can switch to 'ALL' or any specific country
   const rawCountry = req.query.country === undefined ? 'ET' : String(req.query.country).trim().toUpperCase();
   const country = rawCountry === 'ALL' ? '' : rawCountry;
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
 
-  const andClauses = [];
+  const baseClauses = [];
   if (q && q.trim()) {
     const r = new RegExp(esc(q.trim().slice(0, 60)), 'i');
-    andClauses.push({ $or: [{ title: r }, { username: r }] });
-  }
-  if (CATS[category]) {
-    andClauses.push({ category });
+    baseClauses.push({ $or: [{ title: r }, { username: r }] });
   }
   if (country === 'ET') {
-    andClauses.push(ETHIOPIA_FILTER);
+    baseClauses.push(ETHIOPIA_FILTER);
   } else if (country === 'GLOBAL') {
-    andClauses.push({ country: 'GLOBAL' });
+    baseClauses.push({ country: 'GLOBAL' });
   } else if (/^[A-Z]{2}$/.test(country)) {
-    andClauses.push({ country });
+    baseClauses.push({ country });
   }
 
-  const f = andClauses.length ? { $and: andClauses } : {};
+  const baseFilter = baseClauses.length ? { $and: baseClauses } : {};
+  const listClauses = [...baseClauses];
+  if (CATS[category]) {
+    listClauses.push({ category });
+  }
+  const f = listClauses.length ? { $and: listClauses } : {};
+
   const sorts = { rec: { rank: 1 }, cheap: { price: 1 }, views: { avg_views: -1 }, members: { members: -1 } };
-  const [channels, total, rawCountries] = await Promise.all([
+  const [channels, total, rawCountries, catAgg] = await Promise.all([
     Channel.find(f).sort(sorts[sort] || sorts.rec).skip((page - 1) * PER_PAGE).limit(PER_PAGE).lean(),
     Channel.countDocuments(f),
-    Channel.distinct('country')
+    Channel.distinct('country'),
+    Channel.aggregate([
+      { $match: baseFilter },
+      { $group: { _id: '$category', count: { $sum: 1 } } }
+    ])
   ]);
+
+  const categoryCounts = { all: 0 };
+  Object.keys(CATS).forEach((k) => { categoryCounts[k] = 0; });
+  catAgg.forEach((row) => {
+    const key = String(row._id || '').toLowerCase();
+    const cnt = Number(row.count) || 0;
+    categoryCounts.all += cnt;
+    if (Object.prototype.hasOwnProperty.call(categoryCounts, key)) {
+      categoryCounts[key] += cnt;
+    } else {
+      categoryCounts.other += cnt;
+    }
+  });
 
   const countrySet = new Set(['ET', 'GLOBAL', ...rawCountries.filter(Boolean).map((c) => String(c).toUpperCase())]);
   const otherCountries = [...countrySet].filter((c) => c !== 'ET' && c !== 'GLOBAL').sort();
@@ -231,7 +248,7 @@ app.get('/', async (req, res) => {
     desc: 'በኢትዮጵያ እና በዓለም አቀፍ የቴሌግራም ቻናሎች ላይ ማስታወቂያዎን ያስነግሩ እና በUSDT ይክፈሉ።',
     canonical: SITE.url ? SITE.url + '/' : '',
     channels, total, page, pages: Math.max(1, Math.ceil(total / PER_PAGE)),
-    q, category, country: rawCountry, sort, countries
+    q, category, country: rawCountry, sort, countries, categoryCounts
   });
 });
 
@@ -265,7 +282,6 @@ app.get('/channels/:slug', async (req, res) => {
   });
 });
 
-// Create PAYchat checkout for all selected channels in cart (up to 50)
 app.post('/checkout/cart', async (req, res) => {
   const rawCids = String(req.body.cids || '')
     .split(',')
@@ -299,7 +315,6 @@ app.post('/checkout/cart', async (req, res) => {
   }
 });
 
-// --- PAYchat webhooks ---
 function verify(payload, header) {
   try {
     const parts = Object.fromEntries(String(header).split(',').map((p) => p.split('=')));
