@@ -48,7 +48,29 @@
     text-decoration: none;
     border: 1px solid rgba(255, 255, 255, 0.16);
   }
+  .pill-count {
+    opacity: 0.78;
+    font-size: 0.9em;
+    margin-left: 2px;
+  }
 </style>
+
+<%
+  const rawCounts = (typeof categoryCounts !== 'undefined' && categoryCounts) ? categoryCounts : null;
+  const pageCats = (typeof channels !== 'undefined' && Array.isArray(channels)) ? channels : [];
+  const localCatMap = {};
+  pageCats.forEach((ch) => {
+    const ck = String(ch.category || '').toLowerCase();
+    if (ck) localCatMap[ck] = (localCatMap[ck] || 0) + 1;
+  });
+  const getCatCount = (key) => {
+    if (rawCounts && typeof rawCounts[key] === 'number') return rawCounts[key];
+    return localCatMap[String(key).toLowerCase()] || 0;
+  };
+  const allCount = (rawCounts && typeof rawCounts.all === 'number')
+    ? rawCounts.all
+    : (typeof total === 'number' ? total : pageCats.length);
+%>
 
 <section class="hero">
   <div class="bonus-banner">
@@ -75,11 +97,12 @@
     <input type="search" name="q" value="<%= q %>" placeholder="<%= t('q') %>" aria-label="<%= t('q') %>">
     <input type="hidden" name="category" value="<%= category %>">
     <select name="country" aria-label="Country" onchange="this.form.submit()">
-      <option value="ET" <%= country === 'ET' ? 'selected' : '' %>>🇪🇹 ሁሉም የኢትዮጵያ ቻናል (All Ethiopia)</option>
-      <option value="ALL" <%= country === 'ALL' ? 'selected' : '' %>>🌍 ሁሉም ሀገራት (All Country)</option>
-      <% countries.filter((cc) => cc !== 'ET').forEach((cc) => { %>
+      <option value="ET" <%= country === 'ET' ? 'selected' : '' %>>🇪🇹 All Ethiopia</option>
+      <option value="ALL" <%= country === 'ALL' ? 'selected' : '' %>>🌍 All Country</option>
+      <option value="GLOBAL" <%= country === 'GLOBAL' ? 'selected' : '' %>>🌐 Global</option>
+      <% countries.filter((cc) => cc !== 'ET' && cc !== 'GLOBAL' && cc !== 'ALL').forEach((cc) => { %>
         <option value="<%= cc %>" <%= country === cc ? 'selected' : '' %>>
-          <%= flag(cc) %> <%= cc === 'GLOBAL' ? 'ዓለም አቀፍ (Global)' : cc %>
+          <%= flag(cc) %> <%= cc %>
         </option>
       <% }) %>
     </select>
@@ -95,9 +118,13 @@
   <nav class="topic-pills" aria-label="Topics">
     <% const tUrl = (cat) => '/?' + new URLSearchParams({ q, category: cat, country, sort }).toString(); %>
     <% const orderedCats = Object.entries(CATS).sort(([a], [b]) => (a === 'crypto' ? -1 : b === 'crypto' ? 1 : 0)); %>
-    <a class="pill <%= !category ? 'active' : '' %>" href="<%= tUrl('') %>"><%= t('topics') %></a>
-    <% orderedCats.forEach(([k, v]) => { %>
-      <a class="pill <%= category === k ? 'active' : '' %>" href="<%= tUrl(k) %>"><%= k === 'crypto' ? '🪙 ' + v : v %></a>
+    <a class="pill <%= !category ? 'active' : '' %>" href="<%= tUrl('') %>">
+      <%= t('topics') %> <span class="pill-count">(<%= allCount %>)</span>
+    </a>
+    <% orderedCats.forEach(([k, v]) => { const cNum = getCatCount(k); %>
+      <a class="pill <%= category === k ? 'active' : '' %>" href="<%= tUrl(k) %>">
+        <%= k === 'crypto' ? '🪙 ' + v : v %> <span class="pill-count">(<%= cNum %>)</span>
+      </a>
     <% }) %>
   </nav>
 
