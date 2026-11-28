@@ -20,17 +20,8 @@
     background: rgba(34, 197, 94, 0.14);
     border: 1px solid rgba(34, 197, 94, 0.3);
   }
-  .meda-empty-box h2 {
-    margin: 0 0 6px;
-    font-size: 18px;
-  }
-  .meda-empty-box p {
-    margin: 0 auto 18px;
-    max-width: 310px;
-    font-size: 13px;
-    opacity: 0.78;
-    line-height: 1.5;
-  }
+  .meda-empty-box h2 { margin: 0 0 6px; font-size: 18px; }
+  .meda-empty-box p { margin: 0 auto 18px; max-width: 310px; font-size: 13px; opacity: 0.78; line-height: 1.5; }
   .meda-empty-cta {
     display: inline-flex;
     align-items: center;
@@ -43,46 +34,16 @@
     font-weight: 700;
     font-size: 14px;
     text-decoration: none;
-    box-shadow: 0 6px 18px rgba(22, 163, 74, 0.28);
   }
-  .cart-item-main {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-    flex: 1;
-  }
-  .cart-avatar {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    object-fit: cover;
-    flex-shrink: 0;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-  }
+  .cart-item-main { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+  .cart-avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
   .cart-avatar-fallback {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    flex-shrink: 0;
-    display: grid;
-    place-items: center;
-    font-weight: 700;
-    font-size: 16px;
-    background: rgba(34, 197, 94, 0.16);
-    color: #4ade80;
-    border: 1px solid rgba(34, 197, 94, 0.3);
+    width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0;
+    display: grid; place-items: center; font-weight: 700; font-size: 16px;
+    background: rgba(34, 197, 94, 0.16); color: #4ade80;
   }
-  .cart-item-info {
-    min-width: 0;
-    flex: 1;
-  }
-  .cart-item-info strong {
-    display: block;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  .cart-item-info { min-width: 0; flex: 1; }
+  .cart-item-info strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
 
 <section class="detail">
@@ -101,15 +62,15 @@
 
     <p class="note" style="margin:14px 0"><%= t('cart_note') %></p>
 
-    <div class="cart-footer">
-      <a id="create-ad-btn" class="paychat-cta" href="<%= REF %>" target="_blank" rel="noopener">
+    <form id="cart-checkout-form" method="post" action="/checkout/cart" class="cart-footer">
+      <input type="hidden" name="cids" id="cart-cids-input" value="">
+      <button type="submit" id="create-ad-btn" class="paychat-cta" disabled>
         Create Ad in PAYchat →
-      </a>
+      </button>
       <a class="detail-btn" href="/">+ <%= t('add_more') %></a>
-    </div>
+    </form>
   </div>
 
-  <!-- Meda Ads Empty Cart State -->
   <div id="cart-empty" class="meda-empty-box">
     <div class="meda-empty-icon">🛍️</div>
     <h2><%= lang === 'am' ? 'እስካሁን የተመረጠ ቻናል የለም' : 'No channels selected yet' %></h2>
