@@ -3,14 +3,7 @@
   <h1><%= t('tagline') %></h1>
   <form class="search" method="get" action="/" id="channels">
     <input type="search" name="q" value="<%= q %>" placeholder="<%= t('q') %>" aria-label="<%= t('q') %>">
-    <select name="category" aria-label="Category" onchange="this.form.submit()">
-      <option value=""><%= t('topics') %></option>
-      <% Object.entries(CATS).forEach(([k, v]) => { %><option value="<%= k %>" <%= category === k ? 'selected' : '' %>><%= v %></option><% }) %>
-    </select>
-    <select name="country" aria-label="Country" onchange="this.form.submit()">
-      <option value="ALL" <%= country === 'ALL' ? 'selected' : '' %>>🌍 <%= t('countries') %></option>
-      <% countries.forEach((c) => { %><option value="<%= c %>" <%= country === c ? 'selected' : '' %>><%= flag(c) %> <%= c === 'ET' ? 'Ethiopia (ET)' : c %></option><% }) %>
-    </select>
+    <input type="hidden" name="category" value="<%= category %>">
     <select name="sort" aria-label="Sort" onchange="this.form.submit()">
       <option value="rec" <%= sort === 'rec' ? 'selected' : '' %>><%= t('rec') %></option>
       <option value="cheap" <%= sort === 'cheap' ? 'selected' : '' %>><%= t('cheap') %></option>
@@ -19,6 +12,14 @@
     </select>
     <button type="submit"><%= t('go') %></button>
   </form>
+
+  <nav class="topic-pills" aria-label="Topics">
+    <% const tUrl = (cat) => '/?' + new URLSearchParams({ q, category: cat, sort }).toString(); %>
+    <a class="pill <%= !category ? 'active' : '' %>" href="<%= tUrl('') %>"><%= t('topics') %></a>
+    <% Object.entries(CATS).forEach(([k, v]) => { %>
+      <a class="pill <%= category === k ? 'active' : '' %>" href="<%= tUrl(k) %>"><%= v %></a>
+    <% }) %>
+  </nav>
 </section>
 
 <section class="monetize-box">
@@ -30,7 +31,7 @@
 </section>
 
 <section class="list">
-  <p class="count"><%= total %> <%= t('count') %></p>
+  <p class="count">🇪🇹 <%= total %> <%= t('count') %></p>
   <% if (!channels.length) { %><p class="empty"><%= t('none') %></p><% } %>
   <% channels.forEach((c) => { %>
   <article class="card-row">
@@ -43,7 +44,7 @@
       <% } %>
       <div class="who">
         <strong><%= c.title %></strong>
-        <small><%= c.username ? '@' + c.username + ' · ' : '' %><%= flag(c.country || 'GLOBAL') %> <%= c.country || 'GLOBAL' %> · <%= CATS[c.category] || 'Other' %></small>
+        <small><%= c.username ? '@' + c.username + ' · ' : '' %>🇪🇹 ኢትዮጵያ · <%= CATS[c.category] || 'Other' %></small>
       </div>
       <span class="tag"><%= Number(c.price).toFixed(2) %> <small>USDT</small></span>
     </div>
@@ -54,12 +55,23 @@
       <div><b><%= c.er_percent ? c.er_percent + '%' : '–' %></b><small><%= t('reach') %></small></div>
     </div>
 
-    <a class="detail-btn" href="/channels/<%= c.cid %>-<%= slug(c.title) %>"><%= t('view_detail') %> →</a>
+    <div class="card-actions">
+      <button type="button" class="add-cart-btn"
+        data-cid="<%= c.cid %>"
+        data-title="<%= c.title %>"
+        data-username="<%= c.username || '' %>"
+        data-price="<%= Number(c.price).toFixed(2) %>"
+        data-photo="<%= c.photo_url || '' %>">
+        🛒 <%= t('add_cart') %>
+      </button>
+      <a class="detail-btn" href="/channels/<%= c.cid %>-<%= slug(c.title) %>">📊 <%= t('view_detail') %></a>
+    </div>
   </article>
   <% }) %>
+
   <% if (pages > 1) { %>
   <nav class="pager">
-    <% const qs = (p) => '/?' + new URLSearchParams({ q, category, country, sort, page: p }).toString(); %>
+    <% const qs = (p) => '/?' + new URLSearchParams({ q, category, sort, page: p }).toString(); %>
     <% if (page > 1) { %><a href="<%= qs(page - 1) %>"><%= t('prev') %></a><% } %>
     <span><%= t('page') %> <%= page %> <%= t('of') %> <%= pages %></span>
     <% if (page < pages) { %><a href="<%= qs(page + 1) %>"><%= t('next') %></a><% } %>
