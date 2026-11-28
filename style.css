@@ -8,9 +8,12 @@ a{color:inherit}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--paper)}
 .brand-wrap{display:flex;flex-direction:column;gap:2px}
-.brand{font-weight:800;font-size:1.2rem;text-decoration:none;color:var(--ink);line-height:1.1}
-.powered-badge{font-size:.72rem;color:var(--muted);text-decoration:none;letter-spacing:.01em}
-.powered-badge b{color:var(--field);font-weight:700}
+.brand{display:inline-flex;align-items:center;gap:7px;font-weight:800;font-size:1.2rem;text-decoration:none;color:var(--ink);line-height:1.15}
+.powered-badge{font-size:.72rem;color:var(--muted);text-decoration:none;padding-left:29px}
+.powered-badge b{color:#A78BFA;font-weight:700}
+[data-theme=light] .powered-badge b{color:#5B46F6}
+.pc-logo{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.pc-logo svg{display:block;border-radius:50%}
 .tools{display:flex;align-items:center;gap:8px}
 .lang,#theme{border:1px solid var(--line);background:transparent;color:var(--ink);padding:7px 10px;border-radius:10px;font:600 .9rem Figtree,"Noto Sans Ethiopic",sans-serif;text-decoration:none;cursor:pointer}
 .open{background:var(--field);color:#fff;padding:8px 14px;border-radius:10px;font-weight:700;text-decoration:none;white-space:nowrap;font-size:.9rem}
