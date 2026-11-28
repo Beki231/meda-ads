@@ -1,9 +1,38 @@
 <%- include('head', { title, desc, canonical }) %>
+
 <section class="hero">
-  <h1><%= t('tagline') %></h1>
+  <div class="bonus-banner">
+    <div class="bonus-info">
+      <span class="bonus-pill">🎁 <%= t('bonus_badge') %></span>
+      <h2><%= t('bonus_title') %></h2>
+    </div>
+    <a class="bonus-cta" href="<%= BOT_URL %>" rel="noopener" target="_blank"><%= t('bonus_btn') %></a>
+  </div>
+
+  <details class="help-accordion">
+    <summary>❓ <%= t('help_summary') %></summary>
+    <div class="help-body">
+      <p><%= t('help_intro') %></p>
+      <ul>
+        <li><%= t('help_step1') %></li>
+        <li><%= t('help_step2') %></li>
+        <li><%= t('help_step3') %></li>
+      </ul>
+    </div>
+  </details>
+
   <form class="search" method="get" action="/" id="channels">
     <input type="search" name="q" value="<%= q %>" placeholder="<%= t('q') %>" aria-label="<%= t('q') %>">
     <input type="hidden" name="category" value="<%= category %>">
+    <select name="country" aria-label="Country" onchange="this.form.submit()">
+      <option value="ET" <%= country === 'ET' ? 'selected' : '' %>>🇪🇹 ሁሉም የኢትዮጵያ ቻናል (All Ethiopia)</option>
+      <option value="ALL" <%= country === 'ALL' ? 'selected' : '' %>>🌍 ሁሉም ሀገራት (All Country)</option>
+      <% countries.filter((cc) => cc !== 'ET').forEach((cc) => { %>
+        <option value="<%= cc %>" <%= country === cc ? 'selected' : '' %>>
+          <%= flag(cc) %> <%= cc === 'GLOBAL' ? 'ዓለም አቀፍ (Global)' : cc %>
+        </option>
+      <% }) %>
+    </select>
     <select name="sort" aria-label="Sort" onchange="this.form.submit()">
       <option value="rec" <%= sort === 'rec' ? 'selected' : '' %>><%= t('rec') %></option>
       <option value="cheap" <%= sort === 'cheap' ? 'selected' : '' %>><%= t('cheap') %></option>
@@ -14,7 +43,7 @@
   </form>
 
   <nav class="topic-pills" aria-label="Topics">
-    <% const tUrl = (cat) => '/?' + new URLSearchParams({ q, category: cat, sort }).toString(); %>
+    <% const tUrl = (cat) => '/?' + new URLSearchParams({ q, category: cat, country, sort }).toString(); %>
     <a class="pill <%= !category ? 'active' : '' %>" href="<%= tUrl('') %>"><%= t('topics') %></a>
     <% Object.entries(CATS).forEach(([k, v]) => { %>
       <a class="pill <%= category === k ? 'active' : '' %>" href="<%= tUrl(k) %>"><%= v %></a>
@@ -31,7 +60,7 @@
 </section>
 
 <section class="list">
-  <p class="count">🇪🇹 <%= total %> <%= t('count') %></p>
+  <p class="count"><%= country === 'ET' ? '🇪🇹' : country === 'ALL' ? '🌍' : flag(country) %> <%= total %> <%= country === 'ET' ? t('count') : (lang === 'am' ? 'ቻናሎች' : 'channels') %></p>
   <% if (!channels.length) { %><p class="empty"><%= t('none') %></p><% } %>
   <% channels.forEach((c) => { %>
   <article class="card-row">
@@ -43,8 +72,9 @@
         <span class="mark" aria-hidden="true"><%= (c.title || '?').trim().charAt(0).toUpperCase() %></span>
       <% } %>
       <div class="who">
+        <span class="verified-badge">✓ Verified</span>
         <strong><%= c.title %></strong>
-        <small><%= c.username ? '@' + c.username + ' · ' : '' %>🇪🇹 ኢትዮጵያ · <%= CATS[c.category] || 'Other' %></small>
+        <small><%= c.username ? '@' + c.username + ' · ' : '' %><%= country === 'ET' && (!c.country || c.country === 'GLOBAL') ? '🇪🇹 ኢትዮጵያ' : flag(c.country) + ' ' + (c.country === 'ET' ? 'ኢትዮጵያ' : (c.country || 'Global')) %> · <%= CATS[c.category] || 'Other' %></small>
       </div>
       <span class="tag"><%= Number(c.price).toFixed(2) %> <small>USDT</small></span>
     </div>
@@ -71,7 +101,7 @@
 
   <% if (pages > 1) { %>
   <nav class="pager">
-    <% const qs = (p) => '/?' + new URLSearchParams({ q, category, sort, page: p }).toString(); %>
+    <% const qs = (p) => '/?' + new URLSearchParams({ q, category, country, sort, page: p }).toString(); %>
     <% if (page > 1) { %><a href="<%= qs(page - 1) %>"><%= t('prev') %></a><% } %>
     <span><%= t('page') %> <%= page %> <%= t('of') %> <%= pages %></span>
     <% if (page < pages) { %><a href="<%= qs(page + 1) %>"><%= t('next') %></a><% } %>
