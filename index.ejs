@@ -1,5 +1,55 @@
 <%- include('head', { title, desc, canonical }) %>
 
+<style>
+  .crypto-bulk-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: linear-gradient(90deg, rgba(245, 158, 11, 0.14) 0%, rgba(16, 185, 129, 0.12) 100%);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+  }
+  .crypto-bulk-text strong {
+    display: block;
+    font-size: 13.5px;
+  }
+  .crypto-bulk-text span {
+    display: block;
+    font-size: 12px;
+    opacity: 0.85;
+    margin-top: 2px;
+  }
+  .crypto-bulk-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .crypto-bulk-btn {
+    padding: 8px 14px;
+    border-radius: 9px;
+    background: #f59e0b;
+    color: #111827 !important;
+    font-weight: 700;
+    font-size: 12.5px;
+    text-decoration: none;
+  }
+  .crypto-bulk-cart {
+    padding: 8px 12px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.08);
+    color: inherit !important;
+    font-weight: 600;
+    font-size: 12.5px;
+    text-decoration: none;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+</style>
+
 <section class="hero">
   <div class="bonus-banner">
     <div class="bonus-info">
@@ -44,11 +94,25 @@
 
   <nav class="topic-pills" aria-label="Topics">
     <% const tUrl = (cat) => '/?' + new URLSearchParams({ q, category: cat, country, sort }).toString(); %>
+    <% const orderedCats = Object.entries(CATS).sort(([a], [b]) => (a === 'crypto' ? -1 : b === 'crypto' ? 1 : 0)); %>
     <a class="pill <%= !category ? 'active' : '' %>" href="<%= tUrl('') %>"><%= t('topics') %></a>
-    <% Object.entries(CATS).forEach(([k, v]) => { %>
-      <a class="pill <%= category === k ? 'active' : '' %>" href="<%= tUrl(k) %>"><%= v %></a>
+    <% orderedCats.forEach(([k, v]) => { %>
+      <a class="pill <%= category === k ? 'active' : '' %>" href="<%= tUrl(k) %>"><%= k === 'crypto' ? '🪙 ' + v : v %></a>
     <% }) %>
   </nav>
+
+  <div class="crypto-bulk-banner">
+    <div class="crypto-bulk-text">
+      <strong><%= lang === 'am' ? '🪙 Crypto & Web3 የጅምላ ማስታወቂያ (እስከ 50 ቻናሎች)' : '🪙 Crypto & Web3 Bulk Campaigns (Up to 50 Channels)' %></strong>
+      <span><%= lang === 'am'
+        ? 'በአንድ ጊዜ እስከ 50 ቻናሎች በቅርጫት ይምረጡ እና ማስታወቂያዎን በ USDT በቀላሉ ያስነግሩ።'
+        : 'Bundle up to 50 channels in your cart in one go and launch with USDT.' %></span>
+    </div>
+    <div class="crypto-bulk-actions">
+      <a class="crypto-bulk-btn" href="<%= tUrl('crypto') %>"><%= lang === 'am' ? 'የCrypto ቻናሎች' : 'Crypto Channels' %> →</a>
+      <a class="crypto-bulk-cart" href="/cart">🛒 <%= t('nav_cart') %></a>
+    </div>
+  </div>
 </section>
 
 <section class="monetize-box">
