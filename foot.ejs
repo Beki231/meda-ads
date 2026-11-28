@@ -1,10 +1,102 @@
 </main>
-<footer><p><%= SITE.name %> · <%= t('footer') %></p></footer>
-<nav class="bottom-nav" aria-label="Bottom navigation">
+<footer><%= t('footer') %></footer>
+
+<nav class="bottom-nav" aria-label="Primary">
   <a href="/" class="<%= currentPath === '/' ? 'active' : '' %>">📢 <%= t('nav_browse') %></a>
+  <a href="/cart" class="<%= currentPath === '/cart' ? 'active' : '' %>">🛒 <%= t('nav_cart') %> <span id="nav-cart-badge" class="badge">0</span></a>
   <a href="/guide" class="<%= currentPath === '/guide' ? 'active' : '' %>">📖 <%= t('nav_guide') %></a>
 </nav>
+
 <script>
-document.getElementById('theme').addEventListener('click',function(){var d=document.documentElement,n=d.dataset.theme==='dark'?'light':'dark';d.dataset.theme=n;try{localStorage.setItem('theme',n)}catch(e){}});
+(function(){
+  const btn = document.getElementById('theme');
+  if (btn) {
+    btn.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem('theme', next); } catch (e) {}
+    });
+  }
+
+  const KEY = 'meda_cart_v1';
+  const getCart = () => {
+    try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; }
+  };
+  const saveCart = (items) => {
+    try { localStorage.setItem(KEY, JSON.stringify(items.slice(0, 50))); } catch (e) {}
+    syncUI();
+  };
+
+  function syncUI() {
+    const cart = getCart();
+    const ids = new Set(cart.map((x) => String(x.cid)));
+    const badge = document.getElementById('nav-cart-badge');
+    if (badge) badge.textContent = String(cart.length);
+
+    document.querySelectorAll('.add-cart-btn').forEach((b) => {
+      const inCart = ids.has(String(b.dataset.cid));
+      b.classList.toggle('added', inCart);
+      b.textContent = inCart ? '✓ ተመርጧል (In cart)' : '🛒 ወደ ቅርጫት ጨምር (Add to cart)';
+    });
+
+    const listEl = document.getElementById('cart-items');
+    if (listEl) {
+      const emptyEl = document.getElementById('cart-empty');
+      const sumEl = document.getElementById('cart-summary');
+      const cidsInput = document.getElementById('cart-cids-input');
+      const payBtn = document.getElementById('create-ad-btn');
+
+      const totalUsdt = cart.reduce((acc, x) => acc + (parseFloat(x.price) || 0), 0);
+      if (sumEl) sumEl.textContent = `${cart.length} / 50 ቻናሎች · ${totalUsdt.toFixed(2)} USDT`;
+      if (cidsInput) cidsInput.value = cart.map((x) => x.cid).join(',');
+      if (payBtn) payBtn.disabled = cart.length === 0;
+      if (emptyEl) emptyEl.style.display = cart.length ? 'none' : 'block';
+
+      listEl.innerHTML = cart.map((item) => `
+        <div class="cart-item">
+          <div>
+            <strong>${item.title}</strong>
+            <small>${item.username ? '@' + item.username + ' · ' : ''}24h · ${Number(item.price).toFixed(2)} USDT</small>
+          </div>
+          <div class="cart-item-actions">
+            <a class="mini-link" href="/channels/${item.cid}">ክፈት →</a>
+            <button type="button" class="del-btn" data-del="${item.cid}" aria-label="Remove">🗑</button>
+          </div>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('[data-del]').forEach((d) => {
+        d.addEventListener('click', () => {
+          saveCart(getCart().filter((x) => String(x.cid) !== String(d.dataset.del)));
+        });
+      });
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.add-cart-btn');
+    if (!b) return;
+    const cid = Number(b.dataset.cid);
+    const cart = getCart();
+    const exists = cart.some((x) => Number(x.cid) === cid);
+    if (exists) {
+      saveCart(cart.filter((x) => Number(x.cid) !== cid));
+    } else {
+      cart.push({
+        cid,
+        title: b.dataset.title || 'Channel',
+        username: b.dataset.username || '',
+        price: Number(b.dataset.price || 0),
+        photo: b.dataset.photo || ''
+      });
+      saveCart(cart);
+    }
+  });
+
+  const clearBtn = document.getElementById('clear-cart-btn');
+  if (clearBtn) clearBtn.addEventListener('click', () => saveCart([]));
+
+  syncUI();
+})();
 </script>
 </body></html>
