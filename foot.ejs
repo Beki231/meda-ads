@@ -63,29 +63,50 @@
 
     const listEl = document.getElementById('cart-items');
     if (listEl) {
+      const filledArea = document.getElementById('cart-filled-area');
       const emptyEl = document.getElementById('cart-empty');
       const sumEl = document.getElementById('cart-summary');
-      const cidsInput = document.getElementById('cart-cids-input');
       const payBtn = document.getElementById('create-ad-btn');
 
       const totalUsdt = cart.reduce((acc, x) => acc + (parseFloat(x.price) || 0), 0);
       if (sumEl) sumEl.textContent = `${cart.length} / 50 ቻናሎች · ${totalUsdt.toFixed(2)} USDT`;
-      if (cidsInput) cidsInput.value = cart.map((x) => x.cid).join(',');
-      if (payBtn) payBtn.disabled = cart.length === 0;
+
+      if (filledArea) filledArea.style.display = cart.length ? 'block' : 'none';
       if (emptyEl) emptyEl.style.display = cart.length ? 'none' : 'block';
 
-      listEl.innerHTML = cart.map((item) => `
-        <div class="cart-item">
-          <div>
-            <strong>${escapeHtml(item.title)}</strong>
-            <small>${item.username ? '@' + escapeHtml(item.username) + ' · ' : ''}24h · ${Number(item.price).toFixed(2)} USDT</small>
+      if (payBtn) {
+        if (cart.length > 0) {
+          payBtn.href = paychatAdUrl(cart[0]);
+          payBtn.style.pointerEvents = '';
+          payBtn.style.opacity = '';
+        } else {
+          payBtn.href = `https://paychat.info/a/${encodeURIComponent(myRefCode)}`;
+        }
+      }
+
+      listEl.innerHTML = cart.map((item) => {
+        const initial = escapeHtml((item.title || '?').trim().charAt(0).toUpperCase());
+        const avatarHtml = item.photo
+          ? `<img class="cart-avatar" src="${escapeHtml(item.photo)}" alt="${escapeHtml(item.title)}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">
+             <span class="cart-avatar-fallback" style="display:none;">${initial}</span>`
+          : `<span class="cart-avatar-fallback">${initial}</span>`;
+
+        return `
+          <div class="cart-item">
+            <div class="cart-item-main">
+              ${avatarHtml}
+              <div class="cart-item-info">
+                <strong>${escapeHtml(item.title)}</strong>
+                <small>${item.username ? '@' + escapeHtml(item.username) + ' · ' : ''}24h · ${Number(item.price).toFixed(2)} USDT</small>
+              </div>
+            </div>
+            <div class="cart-item-actions">
+              <a class="mini-link" href="${escapeHtml(paychatAdUrl(item))}" target="_blank" rel="noopener">ክፈት →</a>
+              <button type="button" class="del-btn" data-del="${escapeHtml(item.cid)}" aria-label="Remove">🗑</button>
+            </div>
           </div>
-          <div class="cart-item-actions">
-            <a class="mini-link" href="${escapeHtml(paychatAdUrl(item))}" target="_blank" rel="noopener">ክፈት →</a>
-            <button type="button" class="del-btn" data-del="${escapeHtml(item.cid)}" aria-label="Remove">🗑</button>
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
 
       listEl.querySelectorAll('[data-del]').forEach((d) => {
         d.addEventListener('click', () => {
@@ -104,12 +125,15 @@
     if (exists) {
       saveCart(cart.filter((x) => Number(x.cid) !== cid));
     } else {
+      const card = b.closest('.card-row, .detail');
+      const imgEl = card ? card.querySelector('img.avatar') : null;
+      const photoUrl = b.dataset.photo || (imgEl ? imgEl.getAttribute('src') : '') || '';
       cart.push({
         cid,
         title: b.dataset.title || 'Channel',
         username: b.dataset.username || '',
         price: Number(b.dataset.price || 0),
-        photo: b.dataset.photo || ''
+        photo: photoUrl
       });
       saveCart(cart);
     }
