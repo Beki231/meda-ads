@@ -25,11 +25,35 @@ const flag = (code) => {
   return '🏳️';
 };
 
+const getRefCode = (refUrl) => {
+  const match = String(refUrl || '').match(/\/a\/([^/?#]+)|[?&]ref=([^&#]+)/i);
+  return (match && (match[1] || match[2])) || 'adsf_6928943908';
+};
+
+const paychatChannelUrl = (ch, refUrl) => {
+  const refCode = getRefCode(refUrl || process.env.PAYCHAT_REF_URL || 'https://paychat.info/a/adsf_6928943908');
+  if (!ch) return `https://paychat.info/a/${encodeURIComponent(refCode)}`;
+  if (ch.paychat_url) {
+    try {
+      const u = new URL(ch.paychat_url);
+      u.searchParams.set('ref', refCode);
+      return u.toString();
+    } catch {
+      return ch.paychat_url;
+    }
+  }
+  const cid = ch.cid;
+  const s = slug(ch.title || ch.username || 'channel');
+  return cid
+    ? `https://paychat.info/ads/${cid}-${s}?ref=${encodeURIComponent(refCode)}`
+    : `https://paychat.info/a/${encodeURIComponent(refCode)}`;
+};
+
 const app = express();
 app.set('view engine', 'ejs');
 app.set('views', __dirname);
 app.set('trust proxy', 1);
-Object.assign(app.locals, { SITE, CATS, slug, fmt, flag });
+Object.assign(app.locals, { SITE, CATS, slug, fmt, flag, paychatChannelUrl });
 app.get('/style.css', (req, res) => res.sendFile(path.join(__dirname, 'style.css')));
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
