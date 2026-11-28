@@ -1,5 +1,5 @@
 <%- include('head', { title, desc, canonical }) %>
-<section class="detail">
+<article class="detail">
   <a class="back" href="/">← <%= t('back') %></a>
   <div class="detail-head">
     <% if (ch.photo_url) { %>
@@ -10,7 +10,7 @@
     <% } %>
     <div>
       <h1><%= ch.title %></h1>
-      <p class="sub"><%= ch.username ? '@' + ch.username + ' · ' : '' %><%= flag(ch.country || 'GLOBAL') %> <%= ch.country || 'GLOBAL' %> · <%= CATS[ch.category] || 'Other' %></p>
+      <p class="sub"><%= ch.username ? '@' + ch.username + ' · ' : '' %>🇪🇹 ኢትዮጵያ · <%= CATS[ch.category] || 'Other' %></p>
     </div>
   </div>
 
@@ -18,47 +18,41 @@
     <div><b><%= fmt(ch.members) %></b><small><%= t('subs') %></small></div>
     <div><b><%= fmt(ch.avg_views) %></b><small><%= t('avg') %></small></div>
     <div><b><%= ch.er_percent ? ch.er_percent + '%' : '–' %></b><small><%= t('reach') %></small></div>
-    <div class="tag"><%= Number(ch.price).toFixed(2) %> <small>USDT <%= t('per') %></small></div>
+    <div><span class="tag"><%= Number(ch.price).toFixed(2) %> <small>USDT</small></span><small><%= t('per') %></small></div>
   </div>
 
-  <% if (ch.metrics_html) { %>
-    <div class="api-block"><%- ch.metrics_html %></div>
-  <% } %>
-  <% if (ch.recent_posts_html) { %>
-    <div class="api-block"><%- ch.recent_posts_html %></div>
-  <% } %>
-
-  <form class="order" method="post" action="/checkout/<%= ch.cid %>">
-    <h2><%= t('write') %></h2>
-    <% if (error) { %><p class="err" role="alert"><%= error %></p><% } %>
-    <label><%= t('text') %>
-      <textarea name="ad_text" rows="5" maxlength="4096" placeholder="<%= t('texth') %>"><%= form.ad_text || '' %></textarea>
-    </label>
-    <div class="two">
-      <label><%= t('blink') %>
-        <input name="button_url" value="<%= form.button_url || '' %>" placeholder="example.com / @username">
-      </label>
-      <label><%= t('blabel') %>
-        <input name="button_text" maxlength="30" value="<%= form.button_text || t('blabeld') %>">
-      </label>
+  <%
+    const valueScore = ch.price > 0 ? Math.min(100, Math.round((ch.avg_views / ch.price) / 25)) : 50;
+    const reachVal = Number(ch.er_percent || 0);
+  %>
+  <section class="analytics-card">
+    <div class="an-top">
+      <span><%= t('value_score') %></span>
+      <strong class="score-num"><%= valueScore %></strong>
     </div>
-    <label><%= t('many') %>
-      <select name="repeat_count" id="rep">
-        <option value="1"><%= t('p1') %></option>
-        <option value="3"><%= t('p3') %></option>
-        <option value="7"><%= t('p7') %></option>
-        <option value="14"><%= t('p14') %></option>
-      </select>
-    </label>
-    <p class="total"><%= t('total') %> <b id="total"><%= Number(ch.price).toFixed(2) %></b> USDT</p>
-    <button type="submit"><%= t('cont') %></button>
-    <p class="note"><%= t('note') %></p>
-  </form>
-</section>
-<script>
-  const price = <%= Number(ch.price) || 0 %>;
-  document.getElementById('rep').addEventListener('change', (e) => {
-    document.getElementById('total').textContent = (price * Number(e.target.value)).toFixed(2);
-  });
-</script>
+    <div class="meter"><div class="meter-fill" style="width:<%= valueScore %>%"></div></div>
+    <p class="note"><%= t('value_desc') %></p>
+  </section>
+
+  <section class="analytics-card">
+    <div class="an-top">
+      <span><%= t('reach_quality') %></span>
+      <strong class="score-num"><%= reachVal ? reachVal + '%' : '–' %></strong>
+    </div>
+    <div class="meter"><div class="meter-fill alt" style="width:<%= Math.min(100, Math.round(reachVal)) %>%"></div></div>
+    <p class="note"><%= t('reach_desc') %></p>
+  </section>
+
+  <div class="detail-cta">
+    <button type="button" class="add-cart-btn big"
+      data-cid="<%= ch.cid %>"
+      data-title="<%= ch.title %>"
+      data-username="<%= ch.username || '' %>"
+      data-price="<%= Number(ch.price).toFixed(2) %>"
+      data-photo="<%= ch.photo_url || '' %>">
+      🛒 <%= t('add_cart') %>
+    </button>
+    <a class="detail-btn" href="/cart"><%= t('go_cart') %> →</a>
+  </div>
+</article>
 <%- include('foot') %>
