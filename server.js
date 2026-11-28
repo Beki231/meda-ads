@@ -26,8 +26,8 @@ const flag = (code) => {
 };
 
 const getRefCode = (refUrl) => {
-  const match = String(refUrl || '').match(/\/a\/([^/?#]+)|[?&]ref=([^&#]+)/i);
-  return (match && (match[1] || match[2])) || 'adsf_6928943908';
+  const match = String(refUrl || '').trim().match(/\/a\/([^/?#]+)|[?&]ref=([^&#]+)/i);
+  return ((match && (match[1] || match[2])) || 'adsf_6928943908').trim();
 };
 
 const paychatChannelUrl = (ch, refUrl) => {
@@ -35,11 +35,11 @@ const paychatChannelUrl = (ch, refUrl) => {
   if (!ch) return `https://paychat.info/a/${encodeURIComponent(refCode)}`;
   if (ch.paychat_url) {
     try {
-      const u = new URL(ch.paychat_url);
+      const u = new URL(String(ch.paychat_url).trim());
       u.searchParams.set('ref', refCode);
       return u.toString();
     } catch {
-      return ch.paychat_url;
+      return String(ch.paychat_url).trim();
     }
   }
   const cid = ch.cid;
@@ -141,86 +141,6 @@ const fetchFromPublicTelegram = async (cleanUser, avgViews) => {
   }
 };
 
-const fetchFromPaychatPage = async (cid, avgViews) => {
-  if (!cid) return [];
-  try {
-    const detail = await pc.get(`/shop/channels/${encodeURIComponent(cid)}`).catch(() => null);
-    const chData = detail?.channel || detail?.data || detail || {};
-    const apiPosts = chData.recent_posts || chData.posts || chData.messages || [];
-
-    if (Array.isArray(apiPosts) && apiPosts.length) {
-      const mapped = apiPosts.slice(-13).map((p, idx, arr) => {
-        const plainText = decodeHtml(p.text || p.caption || p.message || '');
-        const photo = p.photo_url || p.photo || p.image || p.media_url || null;
-        const viewsNum = Number(p.views || p.views_count || 0);
-        const viewsStr = viewsNum ? fmt(viewsNum) : (p.views_str || '');
-        const isoDate = p.date || p.created_at || p.posted_at || null;
-        let daysAgo = p.days_ago || '';
-        let dateHeader = p.date_header || '';
-        let timeLabel = p.time || '';
-        if (isoDate) {
-          const dt = new Date(isoDate);
-          if (!Number.isNaN(dt.getTime())) {
-            const diffDays = Math.max(0, Math.floor((Date.now() - dt.getTime()) / 864e5));
-            if (!daysAgo) daysAgo = diffDays === 0 ? 'Today' : diffDays === 1 ? '1 day ago' : `${diffDays} days ago`;
-            if (!dateHeader) dateHeader = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-            if (!timeLabel) timeLabel = dt.toTimeString().slice(0, 5);
-          }
-        }
-        const chars = plainText.length;
-        const avgDiff = avgViews > 0 && viewsNum > 0 ? Math.round(((viewsNum - avgViews) / avgViews) * 100) : null;
-        return {
-          text: plainText,
-          photo,
-          viewsStr,
-          viewsNum,
-          timeLabel,
-          daysAgo,
-          dateHeader,
-          reactions: Array.isArray(p.reactions) ? p.reactions : [],
-          links: Array.isArray(p.links) ? p.links : [],
-          chars,
-          postLang: /[ሀ-፼]/.test(plainText) ? 'AM' : (chars > 0 ? 'EN' : ''),
-          avgDiff,
-          rankPos: idx + 1,
-          rankTotal: arr.length
-        };
-      });
-      if (mapped.length) return mapped;
-    }
-
-    const foundUser = extractUsernameFromUrl(chData.url || chData.telegram_url || '') || String(chData.username || '').replace(/^@/, '').trim();
-    if (foundUser) {
-      const tg = await fetchFromPublicTelegram(foundUser, avgViews);
-      if (tg.length) return tg;
-    }
-
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 6000);
-    try {
-      const resp = await fetch(`https://paychat.info/ads/${encodeURIComponent(cid)}`, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-          'Accept-Language': 'en-US,en;q=0.9'
-        },
-        signal: ctrl.signal
-      });
-      if (!resp.ok) return [];
-      const html = await resp.text();
-      const tgMatch = html.match(/t\.me\/s\/([A-Za-z0-9_]{3,})/i) || html.match(/https:\/\/t\.me\/([A-Za-z0-9_]{4,})/i);
-      if (tgMatch && !['paychat_aibot', 'paychat_group', 'paychat_mafia', 's', 'joinchat'].includes(tgMatch[1].toLowerCase())) {
-        const tg = await fetchFromPublicTelegram(tgMatch[1], avgViews);
-        if (tg.length) return tg;
-      }
-      return [];
-    } finally {
-      clearTimeout(timer);
-    }
-  } catch {
-    return [];
-  }
-};
-
 const fetchTelegramPosts = async (ch) => {
   const obj = (ch && typeof ch === 'object') ? ch : { username: ch };
   const cleanUser = String(
@@ -230,11 +150,7 @@ const fetchTelegramPosts = async (ch) => {
     ''
   ).replace(/^@/, '').trim();
   const avgViews = Number(obj.avg_views || 0);
-
-  const tgPosts = await fetchFromPublicTelegram(cleanUser, avgViews);
-  if (tgPosts.length) return tgPosts;
-
-  return fetchFromPaychatPage(obj.cid, avgViews);
+  return fetchFromPublicTelegram(cleanUser, avgViews);
 };
 
 const app = express();
@@ -251,8 +167,8 @@ app.use((req, res, next) => {
   const lang = req.query.lang === 'en' || req.cookies.lang === 'en' ? 'en' : 'am';
   res.locals.lang = lang;
   res.locals.t = (k) => I18N[lang][k] || k;
-  res.locals.REF = process.env.PAYCHAT_REF_URL || 'https://paychat.info/a/adsf_6928943908';
-  res.locals.BOT_URL = process.env.PAYCHAT_BOT_URL || 'https://t.me/paychat_aibot';
+  res.locals.REF = (process.env.PAYCHAT_REF_URL || 'https://paychat.info/a/adsf_6928943908').trim();
+  res.locals.BOT_URL = (process.env.PAYCHAT_BOT_URL || 'https://t.me/paychat_aibot').trim();
   res.locals.currentPath = req.path;
   next();
 });
@@ -270,33 +186,11 @@ app.use((req, res, next) => {
 
 app.get('/healthz', (req, res) => res.send('ok'));
 
-app.get('/debug-channel/:cid', async (req, res) => {
-  const cid = String(req.params.cid || '').replace(/[^0-9]/g, '');
-  const dbDoc = await Channel.findOne({ cid: Number(cid) }).lean();
-  let apiDetail = null;
-  let apiError = null;
-  try {
-    apiDetail = await pc.get(`/shop/channels/${cid}`);
-  } catch (e) {
-    apiError = e.message;
-  }
-  res.json({
-    cid,
-    dbUsername: dbDoc?.username || null,
-    dbUrl: dbDoc?.url || null,
-    apiError,
-    apiKeys: apiDetail ? Object.keys(apiDetail) : [],
-    channelKeys: apiDetail?.channel ? Object.keys(apiDetail.channel) : (apiDetail?.data ? Object.keys(apiDetail.data) : []),
-    sampleChannel: apiDetail?.channel || apiDetail?.data || apiDetail
-  });
-});
-
 const ETHIOPIA_FILTER = {
   $or: [
     { country: 'ET' },
     {
-      country: { $in: ['GLOBAL', '', null] },
-      $or: [
+      country: { $in: ['GLOBAL', '', null] },$or: [
         { title: /[ሀ-፼]/ },
         { title: /\b(ethio|ethiopia|addis|habesha|amharic|oromo|tigrinya)\b/i },
         { username: /(ethio|addis|habesha|amharic)/i }
@@ -338,7 +232,7 @@ app.get('/', async (req, res) => {
     Channel.distinct('country'),
     Channel.aggregate([
       { $match: baseFilter },
-      { $group: { _id: '$category', count: { $sum: 1 } } }
+      { $group: { _id: '$category', count: {$sum: 1 } } }
     ])
   ]);
 
@@ -447,7 +341,7 @@ app.post('/webhooks/paychat', async (req, res) => {
   const ev = req.body.event || '', d = req.body.data || {};
   if (ev.startsWith('shop.order.') && d.click_id) {
     const delivery = String(req.headers['x-paychat-delivery-id'] || crypto.randomUUID());
-    const update = { $push: { events: { event: ev, at: new Date() }, deliveries: delivery }, $set: { status: ev.split('.').pop() } };
+    const update = { $push: { events: { event: ev, at: new Date() }, deliveries: delivery },$set: { status: ev.split('.').pop() } };
     if (ev === 'shop.order.completed') update.$inc = { commission: d.commission || 0, amount: d.amount || 0 };
     await Order.updateOne({ clickId: d.click_id, deliveries: { $ne: delivery } }, update).catch(console.error);
   }
