@@ -4,6 +4,18 @@ const { Channel } = require('./models');
 const pc = require('./paychat');
 let running = false;
 
+function extractUsername(c) {
+  const direct = String(c.username || c.tg_username || c.channel_username || '').replace(/^@/, '').trim();
+  if (direct) return direct;
+
+  const rawUrl = String(c.url || c.tg_url || c.telegram_url || c.link || '');
+  const m = rawUrl.match(/(?:t\.me|telegram\.me|telegram\.dog)\/s?\/?([A-Za-z0-9_]{3,})/i);
+  if (m && !['s', 'joinchat', 'c'].includes(m[1].toLowerCase())) {
+    return m[1];
+  }
+  return '';
+}
+
 async function syncChannels() {
   if (running) return 0;
   running = true;
@@ -17,10 +29,11 @@ async function syncChannels() {
       const list = j.channels || j.data || [];
       if (!list.length) break;
       const ops = list.map((c, i) => {
+        const username = extractUsername(c);
         const doc = {
           title: c.title,
-          username: c.username,
-          url: c.url,
+          username,
+          url: c.url || c.tg_url || c.link || (username ? `https://t.me/${username}` : ''),
           photo_url: String(c.photo_url || c.photo || c.avatar || ''),
           members: c.members,
           avg_views: c.avg_views,
