@@ -49,14 +49,30 @@ const paychatChannelUrl = (ch, refUrl) => {
     : `https://paychat.info/a/${encodeURIComponent(refCode)}`;
 };
 
-const fetchTelegramPosts = async (username, avgViews) => {
-  const cleanUser = String(username || '').replace(/^@/, '').trim();
+const extractUsernameFromUrl = (u) => {
+  const m = String(u || '').match(/(?:t\.me|telegram\.me|telegram\.dog)\/s?\/?([A-Za-z0-9_]{3,})/i);
+  return m && !['s', 'joinchat', 'c'].includes(m[1].toLowerCase()) ? m[1] : '';
+};
+
+const fetchTelegramPosts = async (ch) => {
+  const obj = (ch && typeof ch === 'object') ? ch : { username: ch };
+  const cleanUser = String(
+    obj.username ||
+    extractUsernameFromUrl(obj.url) ||
+    extractUsernameFromUrl(obj.paychat_url) ||
+    ''
+  ).replace(/^@/, '').trim();
+  const avgViews = Number(obj.avg_views || 0);
   if (!cleanUser) return [];
+
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 5000);
     const resp = await fetch(`https://t.me/s/${encodeURIComponent(cleanUser)}`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MedaAdsBot/1.0)' },
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9'
+      },
       signal: ctrl.signal
     });
     clearTimeout(timer);
@@ -67,7 +83,16 @@ const fetchTelegramPosts = async (username, avgViews) => {
     const rawPosts = blocks.slice(-13).map((b) => {
       const textMatch = b.match(/<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
       const plainText = textMatch
-        ? textMatch[1].replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim()
+        ? textMatch[1]
+            .replace(/<br\s*\/?>/gi, '\n')
+            .replace(/<[^>]+>/g, '')
+            .replace(/&amp;/g, '&')
+            .replace(/&lt;/g, '<')
+            .replace(/&gt;/g, '>')
+            .replace(/&quot;/g, '"')
+            .replace(/&#39;/g, "'")
+            .replace(/&nbsp;/g, ' ')
+            .trim()
         : '';
 
       const imgMatch = b.match(/tgme_widget_message_photo_wrap[^>]*style="[^"]*background-image:url\('([^']+)'\)/i)
@@ -101,8 +126,7 @@ const fetchTelegramPosts = async (username, avgViews) => {
 
       const reactMatches = [...b.matchAll(/<span class="tgme_reaction[^"]*">([\s\S]*?)<\/span>/gi)];
       const reactions = reactMatches.slice(0, 6).map((rm) => {
-        const clean = rm[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-        return clean;
+        return rm[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
       }).filter(Boolean);
 
       const links = [...new Set([...(plainText.match(/https?:\/\/[^\s)]+|(?:t\.me|x\.com|youtube\.com|youtu\.be)\/[^\s)]+/gi) || [])])]
@@ -112,8 +136,7 @@ const fetchTelegramPosts = async (username, avgViews) => {
       const chars = plainText.length;
       const hasEthiopic = /[ሀ-፼]/.test(plainText);
       const postLang = hasEthiopic ? 'AM' : (chars > 0 ? 'EN' : '');
-      const baseAvg = Number(avgViews) || 0;
-      const avgDiff = baseAvg > 0 && viewsNum > 0 ? Math.round(((viewsNum - baseAvg) / baseAvg) * 100) : null;
+      const avgDiff = avgViews > 0 && viewsNum > 0 ? Math.round(((viewsNum - avgViews) / avgViews) * 100) : null;
 
       return {
         text: plainText,
@@ -272,7 +295,7 @@ app.get('/guide', (req, res) => {
 app.get('/channels/:slug', async (req, res) => {
   const ch = await Channel.findOne({ cid: parseInt(req.params.slug, 10) }).lean();
   if (!ch) return res.status(404).send('Channel not found');
-  const recentPosts = await fetchTelegramPosts(ch.username, ch.avg_views);
+  const recentPosts = await fetchTelegramPosts(ch);
   res.render('channel', {
     title: `${ch.title} – ${SITE.name}`,
     desc: `${ch.title}: ${fmt(ch.members)} subscribers, ${fmt(ch.avg_views)} average views, ${ch.price} USDT per post.`,
