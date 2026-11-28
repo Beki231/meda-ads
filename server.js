@@ -16,11 +16,20 @@ const slug = (t) => (String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').r
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const fmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n || 0));
 
+const flag = (code) => {
+  const cc = String(code || '').trim().toUpperCase();
+  if (!cc || cc === 'GLOBAL') return '🌐';
+  if (/^[A-Z]{2}$/.test(cc)) {
+    return String.fromCodePoint(...[...cc].map((ch) => 127397 + ch.charCodeAt(0)));
+  }
+  return '🏳️';
+};
+
 const app = express();
 app.set('view engine', 'ejs');
 app.set('views', __dirname);
 app.set('trust proxy', 1);
-Object.assign(app.locals, { SITE, CATS, slug, fmt });
+Object.assign(app.locals, { SITE, CATS, slug, fmt, flag });
 app.get('/style.css', (req, res) => res.sendFile(path.join(__dirname, 'style.css')));
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
@@ -67,9 +76,12 @@ const ETHIOPIA_FILTER = {
 
 app.get('/', async (req, res) => {
   const { q = '', category = '', sort = 'rec' } = req.query;
+  // Default to 'ET' on initial visit; user can switch to 'ALL' or any specific country
+  const rawCountry = req.query.country === undefined ? 'ET' : String(req.query.country).trim().toUpperCase();
+  const country = rawCountry === 'ALL' ? '' : rawCountry;
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
 
-  const andClauses = [ETHIOPIA_FILTER];
+  const andClauses = [];
   if (q && q.trim()) {
     const r = new RegExp(esc(q.trim().slice(0, 60)), 'i');
     andClauses.push({ $or: [{ title: r }, { username: r }] });
@@ -77,20 +89,32 @@ app.get('/', async (req, res) => {
   if (CATS[category]) {
     andClauses.push({ category });
   }
+  if (country === 'ET') {
+    andClauses.push(ETHIOPIA_FILTER);
+  } else if (country === 'GLOBAL') {
+    andClauses.push({ country: 'GLOBAL' });
+  } else if (/^[A-Z]{2}$/.test(country)) {
+    andClauses.push({ country });
+  }
 
-  const f = { $and: andClauses };
+  const f = andClauses.length ? { $and: andClauses } : {};
   const sorts = { rec: { rank: 1 }, cheap: { price: 1 }, views: { avg_views: -1 }, members: { members: -1 } };
-  const [channels, total] = await Promise.all([
+  const [channels, total, rawCountries] = await Promise.all([
     Channel.find(f).sort(sorts[sort] || sorts.rec).skip((page - 1) * PER_PAGE).limit(PER_PAGE).lean(),
-    Channel.countDocuments(f)
+    Channel.countDocuments(f),
+    Channel.distinct('country')
   ]);
+
+  const countrySet = new Set(['ET', 'GLOBAL', ...rawCountries.filter(Boolean).map((c) => String(c).toUpperCase())]);
+  const otherCountries = [...countrySet].filter((c) => c !== 'ET' && c !== 'GLOBAL').sort();
+  const countries = ['ET', 'GLOBAL', ...otherCountries];
 
   res.render('index', {
     title: `${SITE.name} – የኢትዮጵያ ቴሌግራም ማስታወቂያዎች`,
-    desc: 'በኢትዮጵያ የቴሌግራም ቻናሎች ላይ ማስታወቂያዎን ያስነግሩ እና በUSDT ይክፈሉ።',
+    desc: 'በኢትዮጵያ እና በዓለም አቀፍ የቴሌግራም ቻናሎች ላይ ማስታወቂያዎን ያስነግሩ እና በUSDT ይክፈሉ።',
     canonical: SITE.url ? SITE.url + '/' : '',
     channels, total, page, pages: Math.max(1, Math.ceil(total / PER_PAGE)),
-    q, category, sort
+    q, category, country: rawCountry, sort, countries
   });
 });
 
@@ -187,7 +211,7 @@ app.get('/admin/sync', async (req, res) => {
 
 app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nAllow: /\nSitemap: ${SITE.url}/sitemap.xml\n`));
 app.get('/sitemap.xml', async (req, res) => {
-  const chs = await Channel.find(ETHIOPIA_FILTER, 'cid title').lean();
+  const chs = await Channel.find({}, 'cid title').lean();
   const urls = [SITE.url + '/', SITE.url + '/cart', SITE.url + '/guide', ...chs.map((c) => `${SITE.url}/channels/${c.cid}-${slug(c.title)}`)];
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${u}</loc></url>`).join('')}</urlset>`);
 });
