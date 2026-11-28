@@ -270,6 +270,27 @@ app.use((req, res, next) => {
 
 app.get('/healthz', (req, res) => res.send('ok'));
 
+app.get('/debug-channel/:cid', async (req, res) => {
+  const cid = String(req.params.cid || '').replace(/[^0-9]/g, '');
+  const dbDoc = await Channel.findOne({ cid: Number(cid) }).lean();
+  let apiDetail = null;
+  let apiError = null;
+  try {
+    apiDetail = await pc.get(`/shop/channels/${cid}`);
+  } catch (e) {
+    apiError = e.message;
+  }
+  res.json({
+    cid,
+    dbUsername: dbDoc?.username || null,
+    dbUrl: dbDoc?.url || null,
+    apiError,
+    apiKeys: apiDetail ? Object.keys(apiDetail) : [],
+    channelKeys: apiDetail?.channel ? Object.keys(apiDetail.channel) : (apiDetail?.data ? Object.keys(apiDetail.data) : []),
+    sampleChannel: apiDetail?.channel || apiDetail?.data || apiDetail
+  });
+});
+
 const ETHIOPIA_FILTER = {
   $or: [
     { country: 'ET' },
