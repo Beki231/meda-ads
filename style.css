@@ -56,11 +56,11 @@ small{color:var(--muted);font-size:.82rem}
 .card-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px;border-radius:12px;background:var(--ground);border:1px solid var(--line);text-align:center}
 .card-stats div{display:flex;flex-direction:column}
 .card-stats b{font-size:1rem}
-.card-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.add-cart-btn{width:100%;background:var(--field);color:#fff;font-weight:700;border-radius:10px;padding:11px 10px;font-size:.9rem}
+.card-actions{display:grid;grid-template-columns:1fr;gap:8px}
+.add-cart-btn{width:100%;background:var(--field);color:#fff;font-weight:700;border-radius:10px;padding:11px 12px;font-size:.92rem}
 .add-cart-btn.added{background:#0284C7}
 .add-cart-btn.big{padding:14px 18px;font-size:1.02rem}
-.detail-btn{display:grid;place-items:center;text-align:center;padding:10px 10px;border-radius:10px;border:1px solid var(--line);background:var(--ground);color:var(--ink);font-weight:600;text-decoration:none;font-size:.9rem}
+.detail-btn{display:grid;place-items:center;text-align:center;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--ground);color:var(--ink);font-weight:600;text-decoration:none;font-size:.92rem}
 .detail-btn:hover{border-color:var(--field)}
 .pager{display:flex;gap:16px;justify-content:center;align-items:center;padding:24px 0}
 .pager a{color:var(--field);font-weight:600}
