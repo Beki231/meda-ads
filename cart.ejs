@@ -1,62 +1,161 @@
+<%- include('head', { title, desc, canonical }) %>
+<section class="detail">
+  <h1><%= t('cart_title') %></h1>
+  <p class="sub"><%= t('cart_sub') %></p>
+
+  <% if (error) { %><p class="err"><%= error %></p><% } %>
+
+  <div class="cart-bar">
+    <span id="cart-summary">0 / 50 <%= t('count') %></span>
+    <button type="button" id="clear-cart-btn" class="link-btn"><%= t('clear_cart') %></button>
+  </div>
+
+  <div id="cart-items" class="cart-list"></div>
+
+  <p id="cart-empty" class="empty"><%= t('cart_empty') %></p>
+
+  <p class="note" style="margin:14px 0"><%= t('cart_note') %></p>
+
+  <form id="cart-checkout-form" method="post" action="/checkout/cart" class="cart-footer">
+    <input type="hidden" name="cids" id="cart-cids-input" value="">
+    <button type="submit" id="create-ad-btn" class="paychat-cta" disabled>
+      Create Ad in PAYchat →
+    </button>
+    <a class="detail-btn" href="/">+ <%= t('add_more') %></a>
+  </form>
+</section>
+
 <script>
 (function () {
-  const refRaw = <%- JSON.stringify(REF || 'https://paychat.info/a/adsf_6928943908') %>;
-  const refMatch = String(refRaw).match(/\/a\/([^/?#]+)|[?&]ref=([^&#]+)/i);
-  const myRefCode = (refMatch && (refMatch[1] || refMatch[2])) || 'adsf_6928943908';
+  var refUrl = <%- JSON.stringify(String(REF || 'https://paychat.info/a/adsf_6928943908')) %>;
+  var refMatch = refUrl.match(/\/a\/([^/?#]+)|[?&]ref=([^&#]+)/i);
+  var myRefCode = (refMatch && (refMatch[1] || refMatch[2])) || 'adsf_6928943908';
 
-  const makeSlug = (txt) =>
-    (String(txt || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'channel').slice(0, 60);
+  function makeSlug(txt) {
+    var s = String(txt || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return (s || 'channel').slice(0, 60);
+  }
 
-  const findCartItems = () => {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
+  function findCartStorage() {
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
       if (!k) continue;
       try {
-        const parsed = JSON.parse(localStorage.getItem(k));
-        if (Array.isArray(parsed) && parsed.length && (parsed[0].cid || parsed[0].channel_id || parsed[0].title)) {
-          return parsed;
+        var raw = localStorage.getItem(k);
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return { key: k, items: parsed };
         }
-      } catch {}
+      } catch (e) {}
     }
-    return [];
-  };
-
-  const applyPaychatLinks = () => {
-    const cartItems = findCartItems();
-    const openLinks = [...document.querySelectorAll('a')].filter((a) =>
-      /ክፈት|open/i.test(a.textContent || '') && !a.classList.contains('open')
-    );
-
-    openLinks.forEach((link, idx) => {
-      const row = link.closest('.cart-item, .item, li, tr, div');
-      const rowText = (row ? row.textContent : '') || '';
-      const matched =
-        cartItems[idx] ||
-        cartItems.find((it) => it.title && rowText.includes(String(it.title).slice(0, 12)));
-
-      const cid =
-        link.dataset.cid ||
-        (row && row.dataset && row.dataset.cid) ||
-        (matched && (matched.cid || matched.channel_id || matched.channelId || matched.id));
-
-      const rawTitle =
-        link.dataset.title ||
-        (matched && matched.title) ||
-        rowText.split('\n')[0].trim();
-
-      if (cid) {
-        const s = makeSlug(rawTitle || `channel-${cid}`);
-        link.href = `https://paychat.info/ads/${encodeURIComponent(cid)}-${s}?ref=${encodeURIComponent(myRefCode)}`;
-        link.target = '_blank';
-        link.rel = 'noopener';
-      }
-    });
-  };
-
-  applyPaychatLinks();
-  const listEl = document.getElementById('cart-items');
-  if (listEl) {
-    new MutationObserver(applyPaychatLinks).observe(listEl, { childList: true, subtree: true });
+    return { key: 'meda_cart', items: [] };
   }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  var store = findCartStorage();
+  var storageKey = store.key;
+
+  function getItems() {
+    try {
+      var data = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      return Array.isArray(data) ? data : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveItems(items) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(items));
+    } catch (e) {}
+    renderCart();
+  }
+
+  function getCid(item) {
+    if (!item) return '';
+    return item.cid || item.channel_id || item.channelId || item.id || '';
+  }
+
+  function getChannelLink(item) {
+    var cid = getCid(item);
+    var s = makeSlug((item && (item.title || item.username)) || ('channel-' + cid));
+    if (cid) {
+      return 'https://paychat.info/ads/' + encodeURIComponent(cid) + '-' + s + '?ref=' + encodeURIComponent(myRefCode);
+    }
+    return 'https://paychat.info/a/' + encodeURIComponent(myRefCode);
+  }
+
+  function renderCart() {
+    var listEl = document.getElementById('cart-items');
+    var emptyEl = document.getElementById('cart-empty');
+    var summaryEl = document.getElementById('cart-summary');
+    var cidsInput = document.getElementById('cart-cids-input');
+    var submitBtn = document.getElementById('create-ad-btn');
+    if (!listEl || !emptyEl || !summaryEl || !cidsInput || !submitBtn) return;
+
+    var items = getItems().slice(0, 50);
+    var totalPrice = 0;
+    var cids = [];
+
+    for (var i = 0; i < items.length; i++) {
+      totalPrice += Number(items[i].price) || 0;
+      var c = getCid(items[i]);
+      if (c) cids.push(c);
+    }
+
+    summaryEl.textContent = items.length + ' / 50 <%= t('count') %> · ' + totalPrice.toFixed(2) + ' USDT';
+    cidsInput.value = cids.join(',');
+    submitBtn.disabled = cids.length === 0;
+
+    if (!items.length) {
+      listEl.innerHTML = '';
+      emptyEl.style.display = '';
+      return;
+    }
+
+    emptyEl.style.display = 'none';
+    var html = '';
+    for (var j = 0; j < items.length; j++) {
+      var it = items[j];
+      var title = escapeHtml(it.title || it.username || 'Channel');
+      var price = (Number(it.price) || 0).toFixed(2);
+      var href = escapeHtml(getChannelLink(it));
+      html += '<div class="cart-item">' +
+        '<div><strong>' + title + '</strong><small>24h · ' + price + ' USDT</small></div>' +
+        '<div class="cart-item-actions">' +
+          '<a class="mini-link" href="' + href + '" target="_blank" rel="noopener">ክፈት →</a>' +
+          '<button type="button" class="del-btn" data-idx="' + j + '" aria-label="Remove">🗑</button>' +
+        '</div>' +
+      '</div>';
+    }
+    listEl.innerHTML = html;
+
+    var delBtns = listEl.querySelectorAll('.del-btn');
+    for (var k = 0; k < delBtns.length; k++) {
+      delBtns[k].addEventListener('click', function () {
+        var idx = Number(this.getAttribute('data-idx'));
+        var next = getItems().filter(function (_, m) { return m !== idx; });
+        saveItems(next);
+      });
+    }
+  }
+
+  var clearBtn = document.getElementById('clear-cart-btn');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', function () {
+      saveItems([]);
+    });
+  }
+
+  renderCart();
 })();
 </script>
+<%- include('foot') %>
