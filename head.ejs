@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="<%= lang %>" data-theme="dark"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="supported-color-schemes" content="dark light">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <title><%= title %></title>
 <meta name="description" content="<%= desc %>">
@@ -12,13 +14,7 @@
 <header class="top">
   <div class="brand-wrap">
     <a class="brand" href="/">
-      <span class="pc-logo" aria-hidden="true">
-        <svg viewBox="0 0 100 100" width="22" height="22">
-          <circle cx="50" cy="50" r="48" fill="#5B46F6"/>
-          <circle cx="50" cy="50" r="39" fill="none" stroke="#FFFFFF" stroke-width="5"/>
-          <polygon points="62,22 29,55 48,55 38,78 71,45 52,45" fill="#FFFFFF"/>
-        </svg>
-      </span>
+      <img class="pc-logo-img" width="26" height="26" alt="PAYchat" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='49' fill='%236347FF'/%3E%3Ccircle cx='50' cy='50' r='39' fill='none' stroke='%23FFFFFF' stroke-width='6'/%3E%3Cpolygon points='62,21 28,55 48,55 37,79 72,45 52,45' fill='%23FFFFFF'/%3E%3C/svg%3E">
       <span><%= SITE.name %></span>
     </a>
     <a class="powered-badge" href="<%= BOT_URL %>" rel="noopener" target="_blank">Powered by <b>PAYchat</b></a>
