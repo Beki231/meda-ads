@@ -1,0 +1,27 @@
+<%- include('head', { title, desc, canonical }) %>
+<section class="detail">
+  <h1><%= t('cart_title') %></h1>
+  <p class="sub"><%= t('cart_sub') %></p>
+
+  <% if (error) { %><p class="err"><%= error %></p><% } %>
+
+  <div class="cart-bar">
+    <span id="cart-summary">0 / 50 <%= t('count') %></span>
+    <button type="button" id="clear-cart-btn" class="link-btn"><%= t('clear_cart') %></button>
+  </div>
+
+  <div id="cart-items" class="cart-list"></div>
+
+  <p id="cart-empty" class="empty"><%= t('cart_empty') %></p>
+
+  <p class="note" style="margin:14px 0"><%= t('cart_note') %></p>
+
+  <form id="cart-checkout-form" method="post" action="/checkout/cart" class="cart-footer">
+    <input type="hidden" name="cids" id="cart-cids-input" value="">
+    <button type="submit" id="create-ad-btn" class="paychat-cta" disabled>
+      Create Ad in PAYchat →
+    </button>
+    <a class="detail-btn" href="/">+ <%= t('add_more') %></a>
+  </form>
+</section>
+<%- include('foot') %>
