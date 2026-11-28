@@ -31,6 +31,7 @@
   const latestPost = postsList.length ? postsList[postsList.length - 1] : null;
   const channelPaychatUrl = paychatChannelUrl(ch, REF);
   const savedPostsHtml = ch.recent_posts_html || '';
+  const openPaychatLabel = lang === 'am' ? 'PAYchat ላይ ክፈት →' : 'Open on PAYchat →';
 %>
 
 <style>
@@ -52,7 +53,6 @@
   .math-details summary { cursor:pointer; color:#60a5fa; font-size:13px; font-weight:600; margin-top:8px; }
   .math-box { background:rgba(0,0,0,.22); border-radius:8px; padding:10px; margin-top:8px; font-size:12px; line-height:1.5; }
 
-  /* PAYchat style Recent Posts feed */
   .tg-feed-wrap { margin-top:18px; border-radius:14px; overflow:hidden; border:1px solid var(--border, #262c3a); background:#8ab47c; }
   .tg-feed-head { padding:12px 14px; background:var(--card, #141821); border-bottom:1px solid var(--border, #262c3a); display:flex; justify-content:space-between; align-items:center; gap:10px; }
   .tg-feed-head h2 { margin:0; font-size:16px; }
@@ -193,7 +193,7 @@
           <% } %>
         </span>
       </div>
-      <a class="mini-link" href="<%= channelPaychatUrl %>" target="_blank" rel="noopener">PAYchat ክፈት →</a>
+      <a class="mini-link" href="<%= channelPaychatUrl %>" target="_blank" rel="noopener"><%= openPaychatLabel %></a>
     </div>
 
     <div class="tg-feed-body">
