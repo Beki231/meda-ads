@@ -18,6 +18,28 @@
     });
   }
 
+  const refRaw = <%- JSON.stringify(String(REF || 'https://paychat.info/a/adsf_6928943908')) %>;
+  const refMatch = refRaw.match(/\/a\/([^/?#]+)|[?&]ref=([^&#]+)/i);
+  const myRefCode = (refMatch && (refMatch[1] || refMatch[2])) || 'adsf_6928943908';
+
+  const makeSlug = (txt) =>
+    (String(txt || 'channel').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'channel').slice(0, 60);
+
+  const escapeHtml = (str) =>
+    String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const paychatAdUrl = (item) => {
+    const cid = item && item.cid;
+    if (!cid) return `https://paychat.info/a/${encodeURIComponent(myRefCode)}`;
+    const s = makeSlug(item.title || item.username || `channel-${cid}`);
+    return `https://paychat.info/ads/${encodeURIComponent(cid)}-${s}?ref=${encodeURIComponent(myRefCode)}`;
+  };
+
   const KEY = 'meda_cart_v1';
   const getCart = () => {
     try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; }
@@ -55,12 +77,12 @@
       listEl.innerHTML = cart.map((item) => `
         <div class="cart-item">
           <div>
-            <strong>${item.title}</strong>
-            <small>${item.username ? '@' + item.username + ' · ' : ''}24h · ${Number(item.price).toFixed(2)} USDT</small>
+            <strong>${escapeHtml(item.title)}</strong>
+            <small>${item.username ? '@' + escapeHtml(item.username) + ' · ' : ''}24h · ${Number(item.price).toFixed(2)} USDT</small>
           </div>
           <div class="cart-item-actions">
-            <a class="mini-link" href="/channels/${item.cid}">ክፈት →</a>
-            <button type="button" class="del-btn" data-del="${item.cid}" aria-label="Remove">🗑</button>
+            <a class="mini-link" href="${escapeHtml(paychatAdUrl(item))}" target="_blank" rel="noopener">ክፈት →</a>
+            <button type="button" class="del-btn" data-del="${escapeHtml(item.cid)}" aria-label="Remove">🗑</button>
           </div>
         </div>
       `).join('');
