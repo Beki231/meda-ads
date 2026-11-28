@@ -7,7 +7,6 @@
     ? Number(ch.er_percent)
     : (membersNum > 0 ? Math.min(100, Math.round((viewsNum / membersNum) * 100)) : 0);
 
-  // VPD (Value per $1) & Income Score calculations matching PAYchat analytics style
   const rawVpd = priceNum > 0 ? Math.round((viewsNum / priceNum) / 12) : 50;
   const vpdScore = Math.max(1, Math.min(100, rawVpd));
   const vpdTier = vpdScore >= 70
@@ -31,6 +30,7 @@
   const postsList = Array.isArray(recentPosts) ? recentPosts : [];
   const latestPost = postsList.length ? postsList[postsList.length - 1] : null;
   const channelPaychatUrl = paychatChannelUrl(ch, REF);
+  const savedPostsHtml = ch.recent_posts_html || '';
 %>
 
 <style>
@@ -52,26 +52,27 @@
   .math-details summary { cursor:pointer; color:#60a5fa; font-size:13px; font-weight:600; margin-top:8px; }
   .math-box { background:rgba(0,0,0,.22); border-radius:8px; padding:10px; margin-top:8px; font-size:12px; line-height:1.5; }
 
-  /* Recent Telegram Posts preview */
-  .tg-feed-wrap { margin-top:18px; border-radius:14px; overflow:hidden; border:1px solid var(--border, #262c3a); background:#0d1f14; }
-  .tg-feed-head { padding:12px 14px; background:var(--card, #141821); border-bottom:1px solid var(--border, #262c3a); display:flex; justify-content:space-between; align-items:center; }
+  /* PAYchat style Recent Posts feed */
+  .tg-feed-wrap { margin-top:18px; border-radius:14px; overflow:hidden; border:1px solid var(--border, #262c3a); background:#8ab47c; }
+  .tg-feed-head { padding:12px 14px; background:var(--card, #141821); border-bottom:1px solid var(--border, #262c3a); display:flex; justify-content:space-between; align-items:center; gap:10px; }
   .tg-feed-head h2 { margin:0; font-size:16px; }
   .tg-feed-sub { font-size:12px; opacity:.75; }
-  .tg-feed-body { padding:12px; display:flex; flex-direction:column; gap:14px; max-height:680px; overflow-y:auto; }
-  .tg-date-chip { align-self:center; background:rgba(0,0,0,.45); color:#e5e7eb; font-size:11px; padding:3px 10px; border-radius:999px; }
-  .tg-post-row { display:grid; grid-template-columns:1fr 104px; gap:10px; align-items:start; }
-  .tg-bubble { background:#18222d; color:#f3f4f6; border-radius:12px; overflow:hidden; border:1px solid rgba(255,255,255,.08); }
-  .tg-bubble img { width:100%; max-height:220px; object-fit:cover; display:block; }
-  .tg-bubble-text { padding:10px 12px; font-size:13px; line-height:1.45; white-space:pre-line; word-break:break-word; }
-  .tg-reactions { display:flex; flex-wrap:wrap; gap:5px; padding:0 12px 8px; }
-  .tg-react-chip { background:rgba(255,255,255,.08); border-radius:999px; padding:2px 8px; font-size:11px; }
-  .tg-bubble-foot { padding:4px 12px 8px; text-align:right; font-size:11px; opacity:.7; }
-  .tg-metrics { font-size:11px; color:#d1d5db; display:flex; flex-direction:column; gap:4px; padding-top:4px; }
-  .tg-metric-line { display:flex; justify-content:space-between; gap:6px; }
-  .tg-metric-line span { opacity:.7; }
+  .tg-feed-body { padding:14px 10px; display:flex; flex-direction:column; gap:14px; max-height:720px; overflow-y:auto; background-color:#8cb77e; background-image:radial-gradient(rgba(255,255,255,0.14) 1px, transparent 0); background-size:18px 18px; }
+  .tg-date-chip { align-self:center; background:rgba(30,41,34,.58); color:#fff; font-size:11px; font-weight:600; padding:3px 11px; border-radius:999px; }
+  .tg-post-row { display:grid; grid-template-columns:1fr 98px; gap:8px; align-items:start; }
+  .tg-bubble { background:#ffffff; color:#111827; border-radius:12px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.14); }
+  .tg-bubble img { width:100%; max-height:240px; object-fit:cover; display:block; }
+  .tg-bubble-text { padding:10px 12px 6px; font-size:12.5px; line-height:1.45; white-space:pre-line; word-break:break-word; }
+  .tg-reactions { display:flex; flex-wrap:wrap; gap:5px; padding:4px 12px 8px; }
+  .tg-react-chip { background:#eef2ff; color:#1e3a8a; border-radius:999px; padding:2px 8px; font-size:11px; font-weight:600; }
+  .tg-bubble-foot { padding:2px 12px 8px; text-align:right; font-size:11px; color:#6b7280; }
+  .tg-metrics { background:rgba(20,26,22,.82); color:#f3f4f6; border-radius:10px; padding:8px; font-size:10.5px; display:flex; flex-direction:column; gap:4px; }
+  .tg-metric-line { display:flex; justify-content:space-between; gap:4px; }
+  .tg-metric-line span { color:#9ca3af; }
   .tg-metric-line b.pos { color:#4ade80; }
   .tg-metric-line b.neg { color:#f87171; }
-  .tg-domains { margin-top:4px; display:flex; flex-direction:column; gap:2px; font-size:11px; color:#93c5fd; word-break:break-all; }
+  .tg-domains { margin-top:4px; padding-top:4px; border-top:1px solid rgba(255,255,255,.12); display:flex; flex-direction:column; gap:2px; font-size:10px; color:#93c5fd; word-break:break-all; }
+  .tg-saved-html { background:#fff; color:#111827; border-radius:12px; padding:12px; font-size:12.5px; overflow-x:auto; }
   .tg-feed-foot { padding:10px 14px; background:var(--card, #141821); font-size:12px; opacity:.75; border-top:1px solid var(--border, #262c3a); }
 </style>
 
@@ -179,7 +180,7 @@
     </p>
   </section>
 
-  <!-- Recent Posts from the channel's public Telegram page -->
+  <!-- Recent Posts -->
   <section class="tg-feed-wrap">
     <div class="tg-feed-head">
       <div>
@@ -257,8 +258,10 @@
             </div>
           </div>
         <% }) %>
+      <% } else if (savedPostsHtml) { %>
+        <div class="tg-saved-html"><%- savedPostsHtml %></div>
       <% } else { %>
-        <p class="note" style="color:#d1d5db;text-align:center;padding:16px 8px;">
+        <p class="note" style="color:#fff;background:rgba(20,26,22,.72);border-radius:10px;text-align:center;padding:16px 10px;margin:0;">
           <%= lang === 'am'
             ? 'የዚህ ቻናል የቅርብ ጊዜ የቴሌግራም ልጥፎች በቀጥታ አልተገኙም — ሙሉ ዝርዝሩን በ PAYchat ላይ ይመልከቱ።'
             : 'Public Telegram posts preview is unavailable for this channel. Open on PAYchat for full details.' %>
