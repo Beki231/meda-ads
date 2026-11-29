@@ -183,9 +183,9 @@
         data-username="<%= c.username || '' %>"
         data-price="<%= Number(c.price).toFixed(2) %>"
         data-photo="<%= c.photo_url || '' %>">
-        🛒 <%= t('add_cart') %>
+        🛒 <%= lang === 'en' ? 'Add to cart' : 'ወደ ቅርጫት ጨምር' %>
       </button>
-      <a class="detail-btn" href="/channels/<%= c.cid %>-<%= slug(c.title) %>">📊 <%= t('view_detail') %></a>
+      <a class="detail-btn" href="/channels/<%= c.cid %>-<%= slug(c.title) %>">📊 <%= lang === 'en' ? 'Analysis' : 'ዝርዝር መረጃ' %></a>
     </div>
   </article>
   <% }) %>
