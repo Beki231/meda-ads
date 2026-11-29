@@ -30,23 +30,15 @@ const getRefCode = (refUrl) => {
   return ((match && (match[1] || match[2])) || 'adsf_6928943908').trim();
 };
 
-const paychatChannelUrl = (ch, refUrl) => {
-  const refCode = getRefCode(refUrl || process.env.PAYCHAT_REF_URL || 'https://paychat.info/a/adsf_6928943908');
-  if (!ch) return `https://paychat.info/a/${encodeURIComponent(refCode)}`;
-  if (ch.paychat_url) {
-    try {
-      const u = new URL(String(ch.paychat_url).trim());
-      u.searchParams.set('ref', refCode);
-      return u.toString();
-    } catch {
-      return String(ch.paychat_url).trim();
-    }
-  }
-  const cid = ch.cid;
-  const s = slug(ch.title || ch.username || 'channel');
-  return cid
-    ? `https://paychat.info/ads/${cid}-${s}?ref=${encodeURIComponent(refCode)}`
-    : `https://paychat.info/a/${encodeURIComponent(refCode)}`;
+const channelAnalysisUrl = (ch) => {
+  if (!ch || !ch.cid) return '/';
+  return `/channels/${ch.cid}-${slug(ch.title || ch.username || 'channel')}`;
+};
+
+const paychatChannelUrl = (ch) => {
+  if (ch && ch.cid) return channelAnalysisUrl(ch);
+  const refCode = getRefCode(process.env.PAYCHAT_REF_URL || 'https://paychat.info/a/adsf_6928943908');
+  return `https://paychat.info/a/${encodeURIComponent(refCode)}`;
 };
 
 const extractUsernameFromUrl = (u) => {
@@ -169,7 +161,7 @@ const app = express();
 app.set('view engine', 'ejs');
 app.set('views', __dirname);
 app.set('trust proxy', 1);
-Object.assign(app.locals, { SITE, CATS, slug, fmt, flag, paychatChannelUrl });
+Object.assign(app.locals, { SITE, CATS, slug, fmt, flag, channelAnalysisUrl, paychatChannelUrl });
 app.get('/style.css', (req, res) => res.sendFile(path.join(__dirname, 'style.css')));
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
@@ -293,7 +285,9 @@ app.get('/guide', (req, res) => {
 });
 
 app.get('/channels/:slug', async (req, res) => {
-  const ch = await Channel.findOne({ cid: parseInt(req.params.slug, 10) }).lean();
+  const cidNum = parseInt(String(req.params.slug || ''), 10);
+  if (!Number.isInteger(cidNum)) return res.status(404).send('Channel not found');
+  const ch = await Channel.findOne({ cid: cidNum }).lean();
   if (!ch) return res.status(404).send('Channel not found');
   const recentPosts = await fetchTelegramPosts(ch);
   ch.recent_posts_html = cleanHtml(ch.recent_posts_html);
@@ -397,4 +391,9 @@ mongoose.connect(process.env.MONGODB_URI).then(() => {
   app.listen(process.env.PORT || 3000, () => console.log('Meda Ads running'));
   maybeSync();
   setInterval(maybeSync, 36e5);
+  if (SITE.url) {
+    setInterval(() => {
+      fetch(`${SITE.url}/healthz`).catch(() => {});
+    }, 10 * 60e3);
+  }
 }).catch((e) => { console.error('MongoDB connection failed:', e.message); process.exit(1); });
