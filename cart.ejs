@@ -44,6 +44,9 @@
   }
   .cart-item-info { min-width: 0; flex: 1; }
   .cart-item-info strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cart-item-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .cart-analysis-link { font-size: 12.5px; font-weight: 600; color: #60a5fa; text-decoration: none; }
+  .cart-analysis-link:hover { text-decoration: underline; }
 </style>
 
 <section class="detail">
@@ -80,4 +83,79 @@
     <a class="meda-empty-cta" href="/">📢 <%= lang === 'am' ? 'ቻናሎችን ይምረጡ' : 'Explore Channels' %> →</a>
   </div>
 </section>
+
+<script>
+(function() {
+  const toSlug = (s) => (String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'channel').slice(0, 50);
+  const openText = <%- JSON.stringify(t('open')) %>;
+  const listEl = document.getElementById('cart-items');
+  const emptyEl = document.getElementById('cart-empty');
+  const filledEl = document.getElementById('cart-filled-area');
+  const summaryEl = document.getElementById('cart-summary');
+  const cidsInput = document.getElementById('cart-cids-input');
+  const submitBtn = document.getElementById('create-ad-btn');
+  const clearBtn = document.getElementById('clear-cart-btn');
+
+  function readItems() {
+    try {
+      const raw = JSON.parse(localStorage.getItem('meda_cart') || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function renderCart() {
+    const items = readItems();
+    if (!items.length) {
+      if (filledEl) filledEl.style.display = 'none';
+      if (emptyEl) emptyEl.style.display = 'block';
+      if (cidsInput) cidsInput.value = '';
+      if (submitBtn) submitBtn.disabled = true;
+      return;
+    }
+    if (filledEl) filledEl.style.display = 'block';
+    if (emptyEl) emptyEl.style.display = 'none';
+
+    const totalPrice = items.reduce((sum, it) => sum + (Number(it.price) || 0), 0);
+    if (summaryEl) summaryEl.textContent = `${items.length} / 50 · ${totalPrice.toFixed(2)} USDT`;
+    if (cidsInput) cidsInput.value = items.map((it) => it.cid).join(',');
+    if (submitBtn) submitBtn.disabled = false;
+
+    if (listEl) {
+      listEl.innerHTML = items.map((it) => {
+        const analysisHref = `/channels/${it.cid}-${toSlug(it.title || it.username)}`;
+        const initial = String(it.title || '?').trim().charAt(0).toUpperCase() || '?';
+        const avatarHtml = it.photo
+          ? `<img class="cart-avatar" src="${it.photo}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';"><span class="cart-avatar-fallback" style="display:none;">${initial}</span>`
+          : `<span class="cart-avatar-fallback">${initial}</span>`;
+        return `
+          <div class="cart-item">
+            <div class="cart-item-main">
+              ${avatarHtml}
+              <div class="cart-item-info">
+                <strong>${it.title || 'Channel'}</strong>
+                <small>${it.username ? '@' + it.username + ' · ' : ''}${Number(it.price || 0).toFixed(2)} USDT</small>
+              </div>
+            </div>
+            <div class="cart-item-actions">
+              <a class="cart-analysis-link" href="${analysisHref}">${openText}</a>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      localStorage.removeItem('meda_cart');
+      renderCart();
+    });
+  }
+
+  renderCart();
+  window.addEventListener('storage', renderCart);
+})();
+</script>
 <%- include('foot') %>
