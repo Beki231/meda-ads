@@ -29,9 +29,7 @@
   const viewsPerDollar = priceNum > 0 ? Math.round(viewsNum / priceNum) : viewsNum;
   const postsList = Array.isArray(recentPosts) ? recentPosts : [];
   const latestPost = postsList.length ? postsList[postsList.length - 1] : null;
-  const channelPaychatUrl = paychatChannelUrl(ch, REF);
   const savedPostsHtml = ch.recent_posts_html || '';
-  const openPaychatLabel = lang === 'am' ? 'PAYchat ላይ ክፈት →' : 'Open on PAYchat →';
 %>
 
 <style>
@@ -193,7 +191,6 @@
           <% } %>
         </span>
       </div>
-      <a class="mini-link" href="<%= channelPaychatUrl %>" target="_blank" rel="noopener"><%= openPaychatLabel %></a>
     </div>
 
     <div class="tg-feed-body">
@@ -263,8 +260,8 @@
       <% } else { %>
         <p class="note" style="color:#fff;background:rgba(20,26,22,.72);border-radius:10px;text-align:center;padding:16px 10px;margin:0;">
           <%= lang === 'am'
-            ? 'የዚህ ቻናል የቅርብ ጊዜ የቴሌግራም ልጥፎች በቀጥታ አልተገኙም — ሙሉ ዝርዝሩን በ PAYchat ላይ ይመልከቱ።'
-            : 'Public Telegram posts preview is unavailable for this channel. Open on PAYchat for full details.' %>
+            ? 'የዚህ ቻናል የቅርብ ጊዜ የቴሌግራም ልጥፎች በቀጥታ አልተገኙም።'
+            : 'Public Telegram posts preview is unavailable for this channel.' %>
         </p>
       <% } %>
     </div>
