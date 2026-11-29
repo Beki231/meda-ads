@@ -113,6 +113,17 @@
     </div>
   </div>
 
+  <div style="margin:10px 0 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+    <button type="button" class="add-cart-btn"
+      data-cid="<%= ch.cid %>"
+      data-title="<%= ch.title %>"
+      data-username="<%= ch.username || '' %>"
+      data-price="<%= Number(ch.price).toFixed(2) %>"
+      data-photo="<%= ch.photo_url || '' %>">
+      🛒 <%= lang === 'en' ? 'Add to cart' : 'ወደ ቅርጫት ጨምር' %>
+    </button>
+  </div>
+
   <!-- VPD: Value per $1 -->
   <section class="analytics-card">
     <div class="an-top">
@@ -278,7 +289,7 @@
       data-username="<%= ch.username || '' %>"
       data-price="<%= Number(ch.price).toFixed(2) %>"
       data-photo="<%= ch.photo_url || '' %>">
-      🛒 <%= t('add_cart') %>
+      🛒 <%= lang === 'en' ? 'Add to cart' : 'ወደ ቅርጫት ጨምር' %>
     </button>
     <a class="detail-btn" href="/cart"><%= t('go_cart') %> →</a>
   </div>
