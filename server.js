@@ -54,6 +54,12 @@ const extractUsernameFromUrl = (u) => {
   return m && !['s', 'joinchat', 'c'].includes(m[1].toLowerCase()) ? m[1] : '';
 };
 
+const cleanHtml = (h) => String(h || '')
+  .replace(/<(script|style|iframe|object|embed|form)[\s\S]*?<\/\1>/gi, '')
+  .replace(/<\/?(script|style|iframe|object|embed|form|link|meta)[^>]*>/gi, '')
+  .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+  .replace(/(href|src)\s*=\s*("|')\s*javascript:[^"']*\2/gi, '$1=$2#$2');
+
 const decodeHtml = (str = '') => String(str)
   .replace(/<br\s*\/?>/gi, '\n')
   .replace(/<[^>]+>/g, '')
@@ -77,9 +83,10 @@ const fetchFromPublicTelegram = async (cleanUser, avgViews) => {
       },
       signal: ctrl.signal
     });
-    if (!resp.ok) return [];
+    if (!resp.ok) { console.log('[posts]', cleanUser, 'HTTP', resp.status); return []; }
     const html = await resp.text();
     const blocks = html.split('<div class="tgme_widget_message_wrap').slice(1);
+    if (!blocks.length) console.log('[posts]', cleanUser, 'no posts on t.me/s page');
     const rawPosts = blocks.slice(-13).map((b) => {
       const textMatch = b.match(/<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
       const plainText = textMatch ? decodeHtml(textMatch[1]) : '';
@@ -134,23 +141,28 @@ const fetchFromPublicTelegram = async (cleanUser, avgViews) => {
       rankPos: sortedByViews.findIndex((x) => x === p) + 1,
       rankTotal: rawPosts.length
     }));
-  } catch {
+  } catch (e) {
+    console.log('[posts]', cleanUser, 'error:', e.message);
     return [];
   } finally {
     clearTimeout(timer);
   }
 };
 
+const postCache = new Map();
 const fetchTelegramPosts = async (ch) => {
   const obj = (ch && typeof ch === 'object') ? ch : { username: ch };
   const cleanUser = String(
-    obj.username ||
-    extractUsernameFromUrl(obj.url) ||
-    extractUsernameFromUrl(obj.paychat_url) ||
-    ''
+    obj.username || extractUsernameFromUrl(obj.url) || extractUsernameFromUrl(obj.paychat_url) || ''
   ).replace(/^@/, '').trim();
-  const avgViews = Number(obj.avg_views || 0);
-  return fetchFromPublicTelegram(cleanUser, avgViews);
+  if (!cleanUser) return [];
+  const key = cleanUser.toLowerCase();
+  const hit = postCache.get(key);
+  if (hit && Date.now() - hit.at < (hit.posts.length ? 30 * 60e3 : 5 * 60e3)) return hit.posts;
+  const posts = await fetchFromPublicTelegram(cleanUser, Number(obj.avg_views || 0));
+  postCache.set(key, { at: Date.now(), posts });
+  if (postCache.size > 500) postCache.delete(postCache.keys().next().value);
+  return posts;
 };
 
 const app = express();
@@ -190,7 +202,8 @@ const ETHIOPIA_FILTER = {
   $or: [
     { country: 'ET' },
     {
-      country: { $in: ['GLOBAL', '', null] },$or: [
+      country: { $in: ['GLOBAL', '', null] },
+      $or: [
         { title: /[ሀ-፼]/ },
         { title: /\b(ethio|ethiopia|addis|habesha|amharic|oromo|tigrinya)\b/i },
         { username: /(ethio|addis|habesha|amharic)/i }
@@ -232,7 +245,7 @@ app.get('/', async (req, res) => {
     Channel.distinct('country'),
     Channel.aggregate([
       { $match: baseFilter },
-      { $group: { _id: '$category', count: {$sum: 1 } } }
+      { $group: { _id: '$category', count: { $sum: 1 } } }
     ])
   ]);
 
@@ -283,6 +296,7 @@ app.get('/channels/:slug', async (req, res) => {
   const ch = await Channel.findOne({ cid: parseInt(req.params.slug, 10) }).lean();
   if (!ch) return res.status(404).send('Channel not found');
   const recentPosts = await fetchTelegramPosts(ch);
+  ch.recent_posts_html = cleanHtml(ch.recent_posts_html);
   res.render('channel', {
     title: `${ch.title} – ${SITE.name}`,
     desc: `${ch.title}: ${fmt(ch.members)} subscribers, ${fmt(ch.avg_views)} average views, ${ch.price} USDT per post.`,
@@ -341,7 +355,7 @@ app.post('/webhooks/paychat', async (req, res) => {
   const ev = req.body.event || '', d = req.body.data || {};
   if (ev.startsWith('shop.order.') && d.click_id) {
     const delivery = String(req.headers['x-paychat-delivery-id'] || crypto.randomUUID());
-    const update = { $push: { events: { event: ev, at: new Date() }, deliveries: delivery },$set: { status: ev.split('.').pop() } };
+    const update = { $push: { events: { event: ev, at: new Date() }, deliveries: delivery }, $set: { status: ev.split('.').pop() } };
     if (ev === 'shop.order.completed') update.$inc = { commission: d.commission || 0, amount: d.amount || 0 };
     await Order.updateOne({ clickId: d.click_id, deliveries: { $ne: delivery } }, update).catch(console.error);
   }
@@ -351,6 +365,25 @@ app.post('/webhooks/paychat', async (req, res) => {
 app.get('/admin/sync', async (req, res) => {
   if (!process.env.ADMIN_KEY || req.query.key !== process.env.ADMIN_KEY) return res.sendStatus(403);
   try { res.send(`Synced ${await syncChannels()} channels`); } catch (e) { res.status(500).send(e.message); }
+});
+
+app.get('/admin/debug/:cid', async (req, res) => {
+  if (!process.env.ADMIN_KEY || req.query.key !== process.env.ADMIN_KEY) return res.sendStatus(403);
+  const ch = await Channel.findOne({ cid: parseInt(req.params.cid, 10) }).lean();
+  if (!ch) return res.status(404).send('no such channel');
+  try {
+    const j = await pc.get('/shop/channels', { q: (ch.username || ch.title || '').slice(0, 100), limit: 10 });
+    const hit = (j.channels || j.data || []).find((c) => c.id === ch.cid);
+    if (!hit) return res.json({ found: false, top_level_keys: Object.keys(j) });
+    const rp = hit.recent_posts, html = hit.recent_posts_html;
+    res.json({
+      found: true, keys: Object.keys(hit),
+      recent_posts: Array.isArray(rp) ? rp.length + ' items' : String(rp),
+      first_post: Array.isArray(rp) && rp[0] ? JSON.stringify(rp[0]).slice(0, 300) : null,
+      html_length: html ? html.length : 0,
+      html_start: html ? html.slice(0, 300) : null
+    });
+  } catch (e) { res.status(500).send(e.message); }
 });
 
 app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nAllow: /\nSitemap: ${SITE.url}/sitemap.xml\n`));
