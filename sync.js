@@ -35,6 +35,8 @@ async function syncChannels() {
           username,
           url: c.url || c.tg_url || c.link || (username ? `https://t.me/${username}` : ''),
           photo_url: String(c.photo_url || c.photo || c.avatar || ''),
+          recent_posts_html: String(c.recent_posts_html || ''),
+          recent_posts: c.recent_posts || null,
           members: c.members,
           avg_views: c.avg_views,
           er_percent: c.er_percent,
