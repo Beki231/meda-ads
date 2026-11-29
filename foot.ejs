@@ -51,10 +51,15 @@
     const badge = document.getElementById('nav-cart-badge');
     if (badge) badge.textContent = String(cart.length);
 
+    const isEn = document.documentElement.lang === 'en';
     document.querySelectorAll('.add-cart-btn').forEach((b) => {
       const inCart = ids.has(String(b.dataset.cid));
       b.classList.toggle('added', inCart);
-      b.textContent = inCart ? '✓ ተመርጧል (In cart)' : '🛒 ወደ ቅርጫት ጨምር (Add to cart)';
+      if (isEn) {
+        b.textContent = inCart ? '✓ In cart' : '🛒 Add to cart';
+      } else {
+        b.textContent = inCart ? '✓ ተመርጧል' : '🛒 ወደ ቅርጫት ጨምር';
+      }
     });
 
     const listEl = document.getElementById('cart-items');
