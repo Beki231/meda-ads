@@ -6,6 +6,8 @@ const Channel = mongoose.model('Channel', new mongoose.Schema({
   username: String,
   url: String,
   photo_url: String,
+  recent_posts_html: String,
+  recent_posts: mongoose.Schema.Types.Mixed,
   members: Number,
   avg_views: Number,
   er_percent: Number,
@@ -15,7 +17,6 @@ const Channel = mongoose.model('Channel', new mongoose.Schema({
   human_score: Number,
   income_score: Number,
   metrics_html: String,
-  recent_posts_html: String,
   rank: Number,
   syncedAt: Date
 }));
