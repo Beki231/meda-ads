@@ -18,13 +18,7 @@
     <a class="powered-badge" href="<%= REF %>" rel="noopener" target="_blank">Powered by <b>PAYchat</b></a>
   </div>
   <div class="tools">
-    <select class="lang" aria-label="Language" onchange="window.location.href='/lang/'+this.value">
-      <option value="en" <%= lang === 'en' ? 'selected' : '' %>>EN</option>
-      <option value="am" <%= lang === 'am' ? 'selected' : '' %>>🇪🇹 አማ</option>
-      <option value="es" <%= lang === 'es' ? 'selected' : '' %>>🇪🇸 ES</option>
-      <option value="de" <%= lang === 'de' ? 'selected' : '' %>>🇩🇪 DE</option>
-      <option value="ru" <%= lang === 'ru' ? 'selected' : '' %>>🇷🇺 RU</option>
-    </select>
+    <a class="lang" href="/lang/<%= lang === 'am' ? 'en' : 'am' %>"><%= lang === 'am' ? 'EN' : '🇪🇹 አማ' %></a>
     <a class="open" href="<%= REF %>" rel="noopener" target="_blank"><%= t('open') %></a>
   </div>
 </header>
