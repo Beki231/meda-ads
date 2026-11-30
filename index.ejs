@@ -97,8 +97,8 @@
     <input type="search" name="q" value="<%= q %>" placeholder="<%= t('q') %>" aria-label="<%= t('q') %>">
     <input type="hidden" name="category" value="<%= category %>">
     <select name="country" aria-label="Country" onchange="this.form.submit()">
-      <option value="ET" <%= country === 'ET' ? 'selected' : '' %>>🇪🇹 All Ethiopia</option>
       <option value="ALL" <%= country === 'ALL' ? 'selected' : '' %>>🌍 All Country</option>
+      <option value="ET" <%= country === 'ET' ? 'selected' : '' %>>🇪🇹 All Ethiopia</option>
       <option value="GLOBAL" <%= country === 'GLOBAL' ? 'selected' : '' %>>🌐 Global</option>
       <% countries.filter((cc) => cc !== 'ET' && cc !== 'GLOBAL' && cc !== 'ALL').forEach((cc) => { %>
         <option value="<%= cc %>" <%= country === cc ? 'selected' : '' %>>
