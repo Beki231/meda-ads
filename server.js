@@ -11,7 +11,6 @@ const I18N = require('./i18n');
 
 const SITE = { name: process.env.SITE_NAME || 'Meda Ads', url: (process.env.SITE_URL || '').replace(/\/$/, '') };
 const CATS = { crypto: 'Crypto', tech: 'Tech', news: 'News', biz: 'Business', ent: 'Entertainment', edu: 'Education', life: 'Lifestyle', other: 'Other' };
-const SUPPORTED_LANGS = ['en', 'am', 'es', 'de', 'ru'];
 const PER_PAGE = 20;
 const slug = (t) => (String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'channel').slice(0, 50);
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -169,10 +168,9 @@ app.use(express.json());
 app.use(cookieParser());
 
 app.use((req, res, next) => {
-  const rawLang = String(req.query.lang || req.cookies.lang || 'en').toLowerCase();
-  const lang = SUPPORTED_LANGS.includes(rawLang) ? rawLang : 'en';
+  const lang = req.query.lang === 'am' || req.cookies.lang === 'am' ? 'am' : 'en';
   res.locals.lang = lang;
-  res.locals.t = (k) => (I18N[lang] && I18N[lang][k]) || (I18N.en && I18N.en[k]) || k;
+  res.locals.t = (k) => I18N[lang][k] || k;
   res.locals.REF = (process.env.PAYCHAT_REF_URL || 'https://paychat.info/a/adsf_6928943908').trim();
   res.locals.BOT_URL = (process.env.PAYCHAT_BOT_URL || 'https://t.me/paychat_aibot').trim();
   res.locals.currentPath = req.path;
@@ -180,8 +178,7 @@ app.use((req, res, next) => {
 });
 
 app.get('/lang/:code', (req, res) => {
-  const raw = String(req.params.code || 'en').toLowerCase();
-  const code = SUPPORTED_LANGS.includes(raw) ? raw : 'en';
+  const code = req.params.code === 'am' ? 'am' : 'en';
   res.cookie('lang', code, { maxAge: 365 * 864e5 });
   res.redirect(req.get('referer') || '/');
 });
@@ -211,19 +208,6 @@ const COUNTRY_SIGNALS = {
   NG: [
     { title: /\b(nigeria|lagos|abuja|naija|nigerian)\b/i },
     { username: /(naija|lagos|nigeria)/i }
-  ],
-  DE: [
-    { title: /\b(deutsch|germany|berlin|munich|münchen|hamburg)\b/i },
-    { username: /(deutsch|berlin|germany)/i }
-  ],
-  RU: [
-    { title: /[А-Яа-яЁё]/ },
-    { title: /\b(russia|moscow|москва|россия)\b/i },
-    { username: /(russia|moscow|rus_)/i }
-  ],
-  ES: [
-    { title: /\b(españa|spain|madrid|barcelona|latino|mexico|argentina)\b/i },
-    { username: /(españa|madrid|latino)/i }
   ]
 };
 
@@ -254,7 +238,7 @@ app.get('/', async (req, res) => {
     baseClauses.push({ $or: [{ title: r }, { username: r }] });
   }
   if (country === 'GLOBAL') {
-    baseClauses.push({ country: { $in: ['GLOBAL', '', null] } });
+    baseClauses.push({ country: 'GLOBAL' });
   } else if (/^[A-Z]{2}$/.test(country)) {
     baseClauses.push(buildCountryFilter(country));
   }
@@ -344,7 +328,7 @@ app.post('/checkout/cart', async (req, res) => {
   const uniqueCids = [...new Set(rawCids)].slice(0, 50);
 
   if (!uniqueCids.length) {
-    return res.redirect('/cart?err=' + encodeURIComponent('እባክዎ መጀመሪያ ቢያንስ አንድ ቻናል ወደ ቅርጫት ይጨምሩ።'));
+    return res.redirect('/cart?err=' + encodeURIComponent('Please add at least one channel to your cart first.'));
   }
 
   const items = uniqueCids.map((cid) => ({
