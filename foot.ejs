@@ -42,15 +42,20 @@
     const badge = document.getElementById('nav-cart-badge');
     if (badge) badge.textContent = String(cart.length);
 
-    const isEn = document.documentElement.lang === 'en';
+    const curLang = document.documentElement.lang || 'en';
+    const cartLabels = {
+      en: { add: '🛒 Add to cart', added: '✓ In cart' },
+      am: { add: '🛒 ወደ ቅርጫት ጨምር', added: '✓ ተመርጧል' },
+      es: { add: '🛒 Añadir al carrito', added: '✓ En el carrito' },
+      de: { add: '🛒 In den Warenkorb', added: '✓ Ausgewählt' },
+      ru: { add: '🛒 В корзину', added: '✓ В корзине' }
+    };
+    const lbl = cartLabels[curLang] || cartLabels.en;
+
     document.querySelectorAll('.add-cart-btn').forEach((b) => {
       const inCart = ids.has(String(b.dataset.cid));
       b.classList.toggle('added', inCart);
-      if (isEn) {
-        b.textContent = inCart ? '✓ In cart' : '🛒 Add to cart';
-      } else {
-        b.textContent = inCart ? '✓ ተመርጧል' : '🛒 ወደ ቅርጫት ጨምር';
-      }
+      b.textContent = inCart ? lbl.added : lbl.add;
     });
 
     const listEl = document.getElementById('cart-items');
@@ -130,3 +135,4 @@
 })();
 </script>
 </body></html>
+
