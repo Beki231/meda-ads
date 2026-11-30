@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="<%= lang %>" data-theme="dark"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark light">
-<meta name="supported-color-schemes" content="dark light">
-<script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
+<meta name="color-scheme" content="dark">
 <title><%= title %></title>
 <meta name="description" content="<%= desc %>">
 <% if (canonical) { %><link rel="canonical" href="<%= canonical %>"><% } %>
@@ -21,7 +19,6 @@
   </div>
   <div class="tools">
     <a class="lang" href="/lang/<%= lang === 'am' ? 'en' : 'am' %>"><%= lang === 'am' ? 'EN' : 'አማ' %></a>
-    <button id="theme" type="button" aria-label="Light / dark">◐</button>
     <a class="open" href="<%= REF %>" rel="noopener" target="_blank"><%= t('open') %></a>
   </div>
 </header>
