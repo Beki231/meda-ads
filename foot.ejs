@@ -9,15 +9,6 @@
 
 <script>
 (function(){
-  const btn = document.getElementById('theme');
-  if (btn) {
-    btn.addEventListener('click', () => {
-      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      document.documentElement.dataset.theme = next;
-      try { localStorage.setItem('theme', next); } catch (e) {}
-    });
-  }
-
   const makeSlug = (txt) =>
     (String(txt || 'channel').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'channel').slice(0, 60);
 
