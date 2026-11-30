@@ -11,6 +11,7 @@ const I18N = require('./i18n');
 
 const SITE = { name: process.env.SITE_NAME || 'Meda Ads', url: (process.env.SITE_URL || '').replace(/\/$/, '') };
 const CATS = { crypto: 'Crypto', tech: 'Tech', news: 'News', biz: 'Business', ent: 'Entertainment', edu: 'Education', life: 'Lifestyle', other: 'Other' };
+const SUPPORTED_LANGS = ['en', 'am', 'es', 'de', 'ru'];
 const PER_PAGE = 20;
 const slug = (t) => (String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'channel').slice(0, 50);
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -168,9 +169,10 @@ app.use(express.json());
 app.use(cookieParser());
 
 app.use((req, res, next) => {
-  const lang = req.query.lang === 'en' || req.cookies.lang === 'en' ? 'en' : 'am';
+  const rawLang = String(req.query.lang || req.cookies.lang || 'en').toLowerCase();
+  const lang = SUPPORTED_LANGS.includes(rawLang) ? rawLang : 'en';
   res.locals.lang = lang;
-  res.locals.t = (k) => I18N[lang][k] || k;
+  res.locals.t = (k) => (I18N[lang] && I18N[lang][k]) || (I18N.en && I18N.en[k]) || k;
   res.locals.REF = (process.env.PAYCHAT_REF_URL || 'https://paychat.info/a/adsf_6928943908').trim();
   res.locals.BOT_URL = (process.env.PAYCHAT_BOT_URL || 'https://t.me/paychat_aibot').trim();
   res.locals.currentPath = req.path;
@@ -178,7 +180,8 @@ app.use((req, res, next) => {
 });
 
 app.get('/lang/:code', (req, res) => {
-  const code = req.params.code === 'en' ? 'en' : 'am';
+  const raw = String(req.params.code || 'en').toLowerCase();
+  const code = SUPPORTED_LANGS.includes(raw) ? raw : 'en';
   res.cookie('lang', code, { maxAge: 365 * 864e5 });
   res.redirect(req.get('referer') || '/');
 });
@@ -190,23 +193,58 @@ app.use((req, res, next) => {
 
 app.get('/healthz', (req, res) => res.send('ok'));
 
-const ETHIOPIA_FILTER = {
-  $or: [
-    { country: 'ET' },
-    {
-      country: { $in: ['GLOBAL', '', null] },
-      $or: [
-        { title: /[ሀ-፼]/ },
-        { title: /\b(ethio|ethiopia|addis|habesha|amharic|oromo|tigrinya)\b/i },
-        { username: /(ethio|addis|habesha|amharic)/i }
-      ]
-    }
+const COUNTRY_SIGNALS = {
+  ET: [
+    { title: /[ሀ-፼]/ },
+    { title: /\b(ethio|ethiopia|addis|habesha|amharic|oromo|tigrinya)\b/i },
+    { username: /(ethio|addis|habesha|amharic)/i }
+  ],
+  KE: [
+    { title: /\b(kenya|nairobi|mombasa|kisumu|kenyan|swahili)\b/i },
+    { username: /(kenya|nairobi|kenyan)/i }
+  ],
+  BD: [
+    { title: /[ঀ-৿]/ },
+    { title: /\b(bangladesh|dhaka|chittagong|bengali|bangla)\b/i },
+    { username: /(bangla|dhaka|bd_)/i }
+  ],
+  NG: [
+    { title: /\b(nigeria|lagos|abuja|naija|nigerian)\b/i },
+    { username: /(naija|lagos|nigeria)/i }
+  ],
+  DE: [
+    { title: /\b(deutsch|germany|berlin|munich|münchen|hamburg)\b/i },
+    { username: /(deutsch|berlin|germany)/i }
+  ],
+  RU: [
+    { title: /[А-Яа-яЁё]/ },
+    { title: /\b(russia|moscow|москва|россия)\b/i },
+    { username: /(russia|moscow|rus_)/i }
+  ],
+  ES: [
+    { title: /\b(españa|spain|madrid|barcelona|latino|mexico|argentina)\b/i },
+    { username: /(españa|madrid|latino)/i }
   ]
+};
+
+const buildCountryFilter = (cc) => {
+  const signals = COUNTRY_SIGNALS[cc] || [
+    { title: new RegExp(`\\b${esc(cc)}\\b`, 'i') }
+  ];
+  return {
+    $or: [
+      { country: cc },
+      {
+        country: { $in: ['GLOBAL', '', null] },
+        $or: signals
+      }
+    ]
+  };
 };
 
 app.get('/', async (req, res) => {
   const { q = '', category = '', sort = 'rec' } = req.query;
-  const rawCountry = req.query.country === undefined ? 'ET' : String(req.query.country).trim().toUpperCase();
+  const rawCountry = req.query.country === undefined ? 'ALL' : String(req.query.country).trim().toUpperCase();
   const country = rawCountry === 'ALL' ? '' : rawCountry;
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
 
@@ -215,12 +253,10 @@ app.get('/', async (req, res) => {
     const r = new RegExp(esc(q.trim().slice(0, 60)), 'i');
     baseClauses.push({ $or: [{ title: r }, { username: r }] });
   }
-  if (country === 'ET') {
-    baseClauses.push(ETHIOPIA_FILTER);
-  } else if (country === 'GLOBAL') {
-    baseClauses.push({ country: 'GLOBAL' });
+  if (country === 'GLOBAL') {
+    baseClauses.push({ country: { $in: ['GLOBAL', '', null] } });
   } else if (/^[A-Z]{2}$/.test(country)) {
-    baseClauses.push({ country });
+    baseClauses.push(buildCountryFilter(country));
   }
 
   const baseFilter = baseClauses.length ? { $and: baseClauses } : {};
@@ -254,13 +290,13 @@ app.get('/', async (req, res) => {
     }
   });
 
-  const countrySet = new Set(['ET', 'GLOBAL', ...rawCountries.filter(Boolean).map((c) => String(c).toUpperCase())]);
+  const countrySet = new Set(['ET', 'KE', 'BD', 'GLOBAL', ...rawCountries.filter(Boolean).map((c) => String(c).toUpperCase())]);
   const otherCountries = [...countrySet].filter((c) => c !== 'ET' && c !== 'GLOBAL').sort();
   const countries = ['ET', 'GLOBAL', ...otherCountries];
 
   res.render('index', {
-    title: `${SITE.name} – የኢትዮጵያ ቴሌግራም ማስታወቂያዎች`,
-    desc: 'በኢትዮጵያ እና በዓለም አቀፍ የቴሌግራም ቻናሎች ላይ ማስታወቂያዎን ያስነግሩ እና በUSDT ይክፈሉ።',
+    title: `${SITE.name} – Telegram Ad Marketplace`,
+    desc: 'Compare global and regional Telegram channels and launch ad campaigns in USDT.',
     canonical: SITE.url ? SITE.url + '/' : '',
     channels, total, page, pages: Math.max(1, Math.ceil(total / PER_PAGE)),
     q, category, country: rawCountry, sort, countries, categoryCounts
