@@ -1,202 +1,42 @@
-<%- include('head', { title, desc, canonical }) %>
-
-<style>
-  .crypto-bulk-banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-top: 12px;
-    padding: 12px 14px;
-    border-radius: 12px;
-    background: linear-gradient(90deg, rgba(245, 158, 11, 0.14) 0%, rgba(16, 185, 129, 0.12) 100%);
-    border: 1px solid rgba(245, 158, 11, 0.35);
-  }
-  .crypto-bulk-text strong {
-    display: block;
-    font-size: 13.5px;
-  }
-  .crypto-bulk-text span {
-    display: block;
-    font-size: 12px;
-    opacity: 0.85;
-    margin-top: 2px;
-  }
-  .crypto-bulk-actions {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-  .crypto-bulk-btn {
-    padding: 8px 14px;
-    border-radius: 9px;
-    background: #f59e0b;
-    color: #111827 !important;
-    font-weight: 700;
-    font-size: 12.5px;
-    text-decoration: none;
-  }
-  .crypto-bulk-cart {
-    padding: 8px 12px;
-    border-radius: 9px;
-    background: rgba(255, 255, 255, 0.08);
-    color: inherit !important;
-    font-weight: 600;
-    font-size: 12.5px;
-    text-decoration: none;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-  }
-  .pill-count {
-    opacity: 0.78;
-    font-size: 0.9em;
-    margin-left: 2px;
-  }
-</style>
-
-<%
-  const rawCounts = (typeof categoryCounts !== 'undefined' && categoryCounts) ? categoryCounts : null;
-  const pageCats = (typeof channels !== 'undefined' && Array.isArray(channels)) ? channels : [];
-  const localCatMap = {};
-  pageCats.forEach((ch) => {
-    const ck = String(ch.category || '').toLowerCase();
-    if (ck) localCatMap[ck] = (localCatMap[ck] || 0) + 1;
-  });
-  const getCatCount = (key) => {
-    if (rawCounts && typeof rawCounts[key] === 'number') return rawCounts[key];
-    return localCatMap[String(key).toLowerCase()] || 0;
-  };
-  const allCount = (rawCounts && typeof rawCounts.all === 'number')
-    ? rawCounts.all
-    : (typeof total === 'number' ? total : pageCats.length);
-%>
-
-<section class="hero">
-  <div class="bonus-banner">
-    <div class="bonus-info">
-      <span class="bonus-pill">🎁 <%= t('bonus_badge') %></span>
-      <h2><%= t('bonus_title') %></h2>
-    </div>
-    <a class="bonus-cta" href="<%= REF %>" rel="noopener" target="_blank"><%= t('bonus_btn') %></a>
-  </div>
-
-  <details class="help-accordion">
-    <summary>❓ <%= t('help_summary') %></summary>
-    <div class="help-body">
-      <p><%= t('help_intro') %></p>
-      <ul>
-        <li><%= t('help_step1') %></li>
-        <li><%= t('help_step2') %></li>
-        <li><%= t('help_step3') %></li>
-      </ul>
-    </div>
-  </details>
-
-  <form class="search" method="get" action="/" id="channels">
-    <input type="search" name="q" value="<%= q %>" placeholder="<%= t('q') %>" aria-label="<%= t('q') %>">
-    <input type="hidden" name="category" value="<%= category %>">
-    <select name="country" aria-label="Country" onchange="this.form.submit()">
-      <option value="ALL" <%= country === 'ALL' ? 'selected' : '' %>>🌍 All Country</option>
-      <option value="ET" <%= country === 'ET' ? 'selected' : '' %>>🇪🇹 All Ethiopia</option>
-      <option value="GLOBAL" <%= country === 'GLOBAL' ? 'selected' : '' %>>🌐 Global</option>
-      <% countries.filter((cc) => cc !== 'ET' && cc !== 'GLOBAL' && cc !== 'ALL').forEach((cc) => { %>
-        <option value="<%= cc %>" <%= country === cc ? 'selected' : '' %>>
-          <%= flag(cc) %> <%= cc %>
-        </option>
-      <% }) %>
-    </select>
-    <select name="sort" aria-label="Sort" onchange="this.form.submit()">
-      <option value="rec" <%= sort === 'rec' ? 'selected' : '' %>><%= t('rec') %></option>
-      <option value="cheap" <%= sort === 'cheap' ? 'selected' : '' %>><%= t('cheap') %></option>
-      <option value="views" <%= sort === 'views' ? 'selected' : '' %>><%= t('views') %></option>
-      <option value="members" <%= sort === 'members' ? 'selected' : '' %>><%= t('members') %></option>
-    </select>
-    <button type="submit"><%= t('go') %></button>
-  </form>
-
-  <nav class="topic-pills" aria-label="Topics">
-    <% const tUrl = (cat) => '/?' + new URLSearchParams({ q, category: cat, country, sort }).toString(); %>
-    <% const orderedCats = Object.entries(CATS).sort(([a], [b]) => (a === 'crypto' ? -1 : b === 'crypto' ? 1 : 0)); %>
-    <a class="pill <%= !category ? 'active' : '' %>" href="<%= tUrl('') %>">
-      <%= t('topics') %> <span class="pill-count">(<%= allCount %>)</span>
-    </a>
-    <% orderedCats.forEach(([k, v]) => { const cNum = getCatCount(k); %>
-      <a class="pill <%= category === k ? 'active' : '' %>" href="<%= tUrl(k) %>">
-        <%= k === 'crypto' ? '🪙 ' + v : v %> <span class="pill-count">(<%= cNum %>)</span>
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>Meda Ads – Telegram Ad Marketplace</title>
+  <meta name="description" content="Compare global and regional Telegram channels and launch ad campaigns in USDT." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;600&family=Noto+Sans+Ethiopic:wght@400;600;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand-wrap">
+      <a class="brand" href="#browse">
+        <img class="pc-logo-img" width="26" height="26" alt="PAYchat"
+          src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='49' fill='%236347FF'/%3E%3Ccircle cx='50' cy='50' r='39' fill='none' stroke='%23FFFFFF' stroke-width='6'/%3E%3Cpolygon points='62,21 28,55 48,55 37,79 72,45 52,45' fill='%23FFFFFF'/%3E%3C/svg%3E" />
+        <span>Meda Ads</span>
       </a>
-    <% }) %>
+      <a class="powered-badge" href="https://paychat.info/a/adsf_6928943908" rel="noopener" target="_blank">Powered by <b>PAYchat</b></a>
+    </div>
+    <div class="tools">
+      <button type="button" class="lang" id="lang-toggle">🇪🇹 አማ</button>
+      <a class="open" id="top-open-btn" href="https://paychat.info/a/adsf_6928943908" rel="noopener" target="_blank">Open PAYchat</a>
+    </div>
+  </header>
+
+  <main id="app-root"></main>
+
+  <footer id="site-footer">Meda Ads — A Telegram ad marketplace built on the PAYchat Partner API.</footer>
+
+  <nav class="bottom-nav" aria-label="Primary">
+    <a href="#browse" id="nav-browse" class="active">📢 <span data-i18n="nav_browse">Browse</span></a>
+    <a href="#cart" id="nav-cart">🛒 <span data-i18n="nav_cart">Cart</span> <span id="nav-cart-badge" class="badge">0</span></a>
+    <a href="#guide" id="nav-guide">📖 <span data-i18n="nav_guide">Guides</span></a>
   </nav>
 
-  <div class="crypto-bulk-banner">
-    <div class="crypto-bulk-text">
-      <strong><%= lang === 'am' ? '🪙 Crypto & Web3 የጅምላ ማስታወቂያ (እስከ 50 ቻናሎች)' : '🪙 Crypto & Web3 Bulk Campaigns (Up to 50 Channels)' %></strong>
-      <span><%= lang === 'am'
-        ? 'በአንድ ጊዜ እስከ 50 ቻናሎች በቅርጫት ይምረጡ እና ማስታወቂያዎን በ USDT በቀላሉ ያስነግሩ።'
-        : 'Bundle up to 50 channels in your cart in one go and launch with USDT.' %></span>
-    </div>
-    <div class="crypto-bulk-actions">
-      <a class="crypto-bulk-btn" href="<%= tUrl('crypto') %>"><%= lang === 'am' ? 'የCrypto ቻናሎች' : 'Crypto Channels' %> →</a>
-      <a class="crypto-bulk-cart" href="/cart">🛒 <%= t('nav_cart') %></a>
-    </div>
-  </div>
-</section>
-
-<section class="monetize-box">
-  <div>
-    <strong><%= t('monetize_title') %></strong>
-    <p><%= t('monetize_sub') %></p>
-  </div>
-  <a class="monetize-btn" href="<%= REF %>" rel="noopener" target="_blank"><%= t('list_channel') %></a>
-</section>
-
-<section class="list">
-  <p class="count"><%= country === 'ET' ? '🇪🇹' : country === 'ALL' ? '🌍' : flag(country) %> <%= total %> <%= country === 'ET' ? t('count') : (lang === 'am' ? 'ቻናሎች' : 'channels') %></p>
-  <% if (!channels.length) { %><p class="empty"><%= t('none') %></p><% } %>
-  <% channels.forEach((c) => { %>
-  <article class="card-row">
-    <div class="card-head">
-      <% if (c.photo_url) { %>
-        <img class="avatar" src="<%= c.photo_url %>" alt="<%= c.title %>" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">
-        <span class="mark" style="display:none;" aria-hidden="true"><%= (c.title || '?').trim().charAt(0).toUpperCase() %></span>
-      <% } else { %>
-        <span class="mark" aria-hidden="true"><%= (c.title || '?').trim().charAt(0).toUpperCase() %></span>
-      <% } %>
-      <div class="who">
-        <span class="verified-badge">✓ Verified</span>
-        <strong><%= c.title %></strong>
-        <small><%= c.username ? '@' + c.username + ' · ' : '' %><%= country === 'ET' && (!c.country || c.country === 'GLOBAL') ? '🇪🇹 ኢትዮጵያ' : flag(c.country) + ' ' + (c.country === 'ET' ? 'ኢትዮጵያ' : (c.country || 'Global')) %> · <%= CATS[c.category] || 'Other' %></small>
-      </div>
-      <span class="tag"><%= Number(c.price).toFixed(2) %> <small>USDT</small></span>
-    </div>
-
-    <div class="card-stats">
-      <div><b><%= fmt(c.members) %></b><small><%= t('subs') %></small></div>
-      <div><b><%= fmt(c.avg_views) %></b><small><%= t('avg') %></small></div>
-      <div><b><%= c.er_percent ? c.er_percent + '%' : '–' %></b><small><%= t('reach') %></small></div>
-    </div>
-
-    <div class="card-actions">
-      <button type="button" class="add-cart-btn"
-        data-cid="<%= c.cid %>"
-        data-title="<%= c.title %>"
-        data-username="<%= c.username || '' %>"
-        data-price="<%= Number(c.price).toFixed(2) %>"
-        data-photo="<%= c.photo_url || '' %>">
-        🛒 <%= lang === 'en' ? 'Add to cart' : 'ወደ ቅርጫት ጨምር' %>
-      </button>
-      <a class="detail-btn" href="/channels/<%= c.cid %>-<%= slug(c.title) %>">📊 <%= lang === 'en' ? 'Analysis' : 'ዝርዝር መረጃ' %></a>
-    </div>
-  </article>
-  <% }) %>
-
-  <% if (pages > 1) { %>
-  <nav class="pager">
-    <% const qs = (p) => '/?' + new URLSearchParams({ q, category, country, sort, page: p }).toString(); %>
-    <% if (page > 1) { %><a href="<%= qs(page - 1) %>"><%= t('prev') %></a><% } %>
-    <span><%= t('page') %> <%= page %> <%= t('of') %> <%= pages %></span>
-    <% if (page < pages) { %><a href="<%= qs(page + 1) %>"><%= t('next') %></a><% } %>
-  </nav>
-  <% } %>
-</section>
-<%- include('foot') %>
+  <script src="app.js"></script>
+</body>
+</html>
